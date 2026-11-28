@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -27,6 +26,12 @@ TEST_SCHEDULE = {
     "max_steps": 20,
     "wall_seconds": 300,
 }
+
+
+def _schedule_for_method(method):
+    schedule = dict(TEST_SCHEDULE)
+    schedule["methods"] = [method]
+    return schedule
 
 
 def _git(root, *args):
@@ -140,15 +145,37 @@ def _assert_completed_accounting(result, expected_episode_starts):
     assert accounting["active_episode"] is None
 
 
+def _assert_reduced_schedule_evidence_withheld(output):
+    output = Path(output)
+
+    # Reduced schedules must not produce production acceptance evidence.
+    assert not (output / "c1").exists()
+    assert not (output / "c2").exists()
+    assert not (output / "c3").exists()
+    assert not (output / "c5").exists()
+
+    incomplete = _read(output / "incomplete_run.json")
+    assert incomplete["search_complete"] is True
+    assert incomplete["production_schedule"] is False
+
+
+@pytest.mark.parametrize("method", ["GA", "OpenAI-ES", "CMA-ES"])
 def test_run_pilot_interruption_resume_matches_uninterrupted(
-    tmp_path,
+    tmp_path, method,
 ):
+    schedule = _schedule_for_method(method)
     root, authorization = _make_authorized_repo(tmp_path)
     interrupted_output = tmp_path / "interrupted-run"
 
+    # Reset the deterministic interruption for every parameterized run.
     InterruptOnceAdapter.interrupted = False
+
     first = _run(
-        root, authorization, interrupted_output, InterruptOnceAdapter
+        root,
+        authorization,
+        interrupted_output,
+        InterruptOnceAdapter,
+        schedule=schedule,
     )
 
     assert first["terminal_status"] == "interrupted"
@@ -161,9 +188,24 @@ def test_run_pilot_interruption_resume_matches_uninterrupted(
     assert (interrupted_output / "checkpoint.json").is_file()
     assert (interrupted_output / "incomplete_run.json").is_file()
 
+    # Verify that the interruption occurred after the ask-boundary
+    # checkpoint persisted the pending population and optimizer state.
+    interrupted_payload = _read(
+        interrupted_output / "checkpoint.json"
+    )["payload"]
+
+    assert interrupted_payload["current_candidates"] is not None
+    assert interrupted_payload["candidate_index"] == 0
+    assert interrupted_payload["fitnesses"] == []
+    assert interrupted_payload["optimizer_state"] is not None
+
     resumed = _run(
-        root, authorization, interrupted_output,
-        InterruptOnceAdapter, resume=True,
+        root,
+        authorization,
+        interrupted_output,
+        InterruptOnceAdapter,
+        resume=True,
+        schedule=schedule,
     )
 
     assert resumed["terminal_status"] == "completed"
@@ -172,11 +214,15 @@ def test_run_pilot_interruption_resume_matches_uninterrupted(
 
     baseline_output = tmp_path / "baseline-run"
     baseline = _run(
-        root, authorization, baseline_output,
+        root,
+        authorization,
+        baseline_output,
         DeterministicFakeAdapter,
+        schedule=schedule,
     )
 
     assert baseline["terminal_status"] == "completed"
+    assert baseline["search_complete"] is True
     _assert_completed_accounting(baseline, 5)
 
     resumed_checkpoint = _read(
@@ -186,8 +232,18 @@ def test_run_pilot_interruption_resume_matches_uninterrupted(
         baseline_output / "checkpoint.json"
     )["payload"]
 
+    # Generation records, including the post-interruption generations,
+    # must be identical to the uninterrupted baseline.
     assert resumed_checkpoint["records"] == baseline_checkpoint["records"]
 
+    # Optimizer state at the completed checkpoint must be equivalent.
+    assert (
+        resumed_checkpoint["optimizer_state"]
+        == baseline_checkpoint["optimizer_state"]
+    )
+
+    # Runtime is inherently wall-clock dependent. Normalize it before
+    # comparing the remaining summaries.
     resumed_summaries = resumed_checkpoint["summaries"]
     baseline_summaries = baseline_checkpoint["summaries"]
     for resumed_row, baseline_row in zip(
@@ -199,14 +255,8 @@ def test_run_pilot_interruption_resume_matches_uninterrupted(
 
     assert resumed_checkpoint["heldout"] == baseline_checkpoint["heldout"]
 
-    # The reduced schedule must not produce production acceptance evidence.
-    assert not (interrupted_output / "c1").exists()
-    assert not (interrupted_output / "c2").exists()
-    assert not (interrupted_output / "c3").exists()
-    assert not (interrupted_output / "c5").exists()
-    incomplete = _read(interrupted_output / "incomplete_run.json")
-    assert incomplete["search_complete"] is True
-    assert incomplete["production_schedule"] is False
+    _assert_reduced_schedule_evidence_withheld(interrupted_output)
+    _assert_reduced_schedule_evidence_withheld(baseline_output)
 
 
 def test_run_pilot_timeout_checkpoint_can_resume(tmp_path):
