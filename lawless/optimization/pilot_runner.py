@@ -537,15 +537,34 @@ def run_pilot(
                             completed = _candidate_receipts(
                                 accounting, candidate_id, "search"
                             )
-                            score, details = adapter.evaluate(
-                                candidates[index],
-                                schedule["search_seeds"],
-                                accounting,
-                                completed,
-                                lambda _receipt: _save(
-                                    checkpoint_path, state, accounting
-                                ),
+
+                            set_context = getattr(
+                                adapter, "set_evaluation_context", None
                             )
+                            clear_context = getattr(
+                                adapter, "clear_evaluation_context", None
+                            )
+                            if callable(set_context):
+                                set_context(
+                                    candidate_id=candidate_id,
+                                    phase="search",
+                                    method=name,
+                                    generation=state["generation_index"],
+                                )
+
+                            try:
+                                score, details = adapter.evaluate(
+                                    candidates[index],
+                                    schedule["search_seeds"],
+                                    accounting,
+                                    completed,
+                                    lambda _receipt: _save(
+                                        checkpoint_path, state, accounting
+                                    ),
+                                )
+                            finally:
+                                if callable(clear_context):
+                                    clear_context()
                             if len(details) != len(schedule["search_seeds"]):
                                 raise RuntimeError(
                                     "Incomplete search seed coverage"
@@ -645,15 +664,34 @@ def run_pilot(
                     completed = _candidate_receipts(
                         accounting, candidate_id, "heldout"
                     )
-                    score, details = adapter.evaluate(
-                        vector,
-                        schedule["heldout_seeds"],
-                        accounting,
-                        completed,
-                        lambda _receipt: _save(
-                            checkpoint_path, state, accounting
-                        ),
+
+                    set_context = getattr(
+                        adapter, "set_evaluation_context", None
                     )
+                    clear_context = getattr(
+                        adapter, "clear_evaluation_context", None
+                    )
+                    if callable(set_context):
+                        set_context(
+                            candidate_id=candidate_id,
+                            phase="heldout",
+                            method=name,
+                            generation=None,
+                        )
+
+                    try:
+                        score, details = adapter.evaluate(
+                            vector,
+                            schedule["heldout_seeds"],
+                            accounting,
+                            completed,
+                            lambda _receipt: _save(
+                                checkpoint_path, state, accounting
+                            ),
+                        )
+                    finally:
+                        if callable(clear_context):
+                            clear_context()
                     if len(details) != len(schedule["heldout_seeds"]):
                         raise RuntimeError(
                             "Incomplete heldout seed coverage"
