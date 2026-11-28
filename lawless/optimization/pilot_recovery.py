@@ -92,8 +92,13 @@ def atomic_write_checkpoint(path, payload):
 
 
 def checkpoint_identity(payload):
-    fields = ("experiment_id", "manifest_sha256",
-              "checkout_commit", "source_sha256")
+    fields = (
+        "experiment_id",
+        "manifest_sha256",
+        "checkout_commit",
+        "source_sha256",
+        "schedule_manifest_sha256",
+    )
     return {key: payload.get(key) for key in fields}
 
 def verify_resume_identity(payload, expected):

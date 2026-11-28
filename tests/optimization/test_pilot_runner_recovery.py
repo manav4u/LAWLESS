@@ -41,7 +41,7 @@ def _git(root, *args):
     ).stdout.strip()
 
 
-def _make_authorized_repo(tmp_path):
+def _make_authorized_repo(tmp_path, schedule=None):
     source_root = Path(__file__).resolve().parents[2]
     root = tmp_path / "checkout"
     root.mkdir()
@@ -66,6 +66,22 @@ def _make_authorized_repo(tmp_path):
     _git(root, "commit", "-m", "authorized recovery fixture")
     commit = _git(root, "rev-parse", "HEAD")
 
+    schedule_to_authorize = (
+        TEST_SCHEDULE if schedule is None else schedule
+    )
+    normalized_schedule = pilot_runner._normalize_schedule(
+        schedule_to_authorize
+    )
+    candidate_budget = pilot_runner._schedule_candidate_budget(
+        normalized_schedule
+    )
+
+    from lawless.optimization.pilot_authorization import schedule_identity
+
+    bound_schedule_identity = schedule_identity(
+        normalized_schedule, candidate_budget
+    )
+
     now = datetime.now(timezone.utc)
     approval = {
         "schema_version": 1,
@@ -74,7 +90,8 @@ def _make_authorized_repo(tmp_path):
         "expires_utc": (now + timedelta(days=2)).isoformat(),
         "checkout_commit": commit,
         "experiment_manifest_sha256": planned_identity(),
-        "max_candidate_evaluations": 183,
+        "max_candidate_evaluations": candidate_budget,
+        "schedule_manifest_sha256": bound_schedule_identity,
         **DELEGATION,
     }
     authorization_path = tmp_path / "authorization.json"
@@ -164,7 +181,9 @@ def test_run_pilot_interruption_resume_matches_uninterrupted(
     tmp_path, method,
 ):
     schedule = _schedule_for_method(method)
-    root, authorization = _make_authorized_repo(tmp_path)
+    root, authorization = _make_authorized_repo(
+        tmp_path, schedule=schedule
+    )
     interrupted_output = tmp_path / "interrupted-run"
 
     # Reset the deterministic interruption for every parameterized run.
@@ -338,7 +357,9 @@ def test_resume_rejects_schedule_change(tmp_path):
     changed = dict(TEST_SCHEDULE)
     changed["population"] = 3
 
-    with pytest.raises(ValueError, match="schedule"):
+    with pytest.raises(
+        PermissionError, match="Pilot authorization denied"
+    ):
         _run(
             root, authorization, output,
             InterruptOnceAdapter, resume=True,

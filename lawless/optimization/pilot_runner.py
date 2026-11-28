@@ -19,7 +19,8 @@ from lawless.optimization.compare import (
 from lawless.optimization.evaluator import flatten_parameters
 from lawless.optimization.pilot_adapter import PilotAdapter, PilotTimeout
 from lawless.optimization.pilot_authorization import (
-    inspect_authorization, planned_identity, planned_manifest, write_json,
+    inspect_authorization, planned_identity, planned_manifest,
+    schedule_identity, write_json,
 )
 from lawless.optimization.pilot_accounting import RecoveryAccounting
 from lawless.optimization.pilot_recovery import (
@@ -151,15 +152,14 @@ SOURCE_INVENTORY = (
 )
 
 PAYLOAD_FIELDS = (
-    "experiment_id", "manifest_sha256", "checkout_commit",
-    "source_sha256", "source_hashes", "deadline_epoch",
-    "started_utc", "accounting", "method_index",
+    "experiment_id", "manifest_sha256", "schedule_manifest_sha256",
+    "checkout_commit", "source_sha256", "source_hashes",
+    "deadline_epoch", "started_utc", "accounting", "method_index",
     "generation_index", "candidate_index", "phase",
     "optimizer_state", "current_candidates", "fitnesses",
     "records", "summaries", "heldout", "method_started_epoch",
     "heldout_vector", "heldout_pending_score",
-    "authorization_budget",
-    "schedule",
+    "authorization_budget", "schedule",
 )
 
 
@@ -208,6 +208,9 @@ def _new_state(decision, hashes, deadline_epoch, schedule):
     return {
         "experiment_id": "lawless-pilot-recovery-v1",
         "manifest_sha256": planned_identity(),
+        "schedule_manifest_sha256": decision[
+            "schedule_manifest_sha256"
+        ],
         "checkout_commit": decision["checkout_commit"],
         "source_hashes": hashes,
         "source_sha256": _canonical_hash(hashes),
@@ -247,6 +250,9 @@ def _restore(path, decision, hashes, schedule):
     expected = {
         "experiment_id": "lawless-pilot-recovery-v1",
         "manifest_sha256": planned_identity(),
+        "schedule_manifest_sha256": decision[
+            "schedule_manifest_sha256"
+        ],
         "checkout_commit": decision["checkout_commit"],
         "source_sha256": _canonical_hash(hashes),
     }
@@ -376,15 +382,33 @@ def run_pilot(
     else:
         out.mkdir(parents=True, exist_ok=False)
 
-    # Authorization is checked on both fresh launch and resume.
-    decision = inspect_authorization(root, authorization_path)
+    # Authorization binds the exact normalized schedule on both
+    # fresh launch and resume. Denial occurs before source inventory
+    # collection, adapter construction, or execution.
+    schedule_hash = schedule_identity(schedule, scheduled_budget)
+
+    decision = inspect_authorization(
+        root,
+        authorization_path,
+        schedule,
+        scheduled_budget,
+    )
     write_json(out / "preflight.json", decision)
+
     if decision.get("authorized") is not True:
         raise PermissionError("Pilot authorization denied")
 
-    if scheduled_budget > decision["authorized_candidate_evaluations"]:
+    if decision.get("schedule_manifest_sha256") != schedule_hash:
         raise PermissionError(
-            "Schedule exceeds authorized candidate-evaluation budget"
+            "Authorization schedule identity differs from normalized schedule"
+        )
+
+    if (
+        decision.get("authorized_candidate_evaluations")
+        != scheduled_budget
+    ):
+        raise PermissionError(
+            "Authorized candidate-evaluation budget differs from schedule"
         )
 
     hashes = _source_hashes(root)
@@ -704,6 +728,9 @@ def run_pilot(
     supplement = {
         "schema_version": 1,
         "manifest_sha256": planned_identity(),
+        "schedule_manifest_sha256": decision[
+            "schedule_manifest_sha256"
+        ],
         "terminal_status": terminal,
         "error": error,
         "candidate_starts": accounting.candidates_started,
@@ -780,6 +807,9 @@ def run_pilot(
             "candidate_starts": accounting.candidates_started,
             "episode_starts": accounting.episodes_started,
             "manifest_sha256": planned_identity(),
+            "schedule_manifest_sha256": decision[
+                "schedule_manifest_sha256"
+            ],
         })
 
     return _result(
