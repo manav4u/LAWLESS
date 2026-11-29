@@ -240,6 +240,7 @@ class DurableCampaignAnchor:
         self.head_path = self.directory / "head.json"
         self.journal_path = self.directory / "journal.jsonl"
         self.lock_path = self.directory / "writer.lock"
+        self.pending_path = self.directory / "pending-operation.json"
         self.snapshots_dir = self.directory / "snapshots"
         self.snapshots_dir.mkdir(exist_ok=True)
 
@@ -318,6 +319,284 @@ class DurableCampaignAnchor:
             stream.flush()
             os.fsync(stream.fileno())
         self._fsync_dir(self.journal_path.parent)
+    def _operation_hash(
+        self,
+        operation_id: str,
+        record: dict,
+        snapshot_sha256: str,
+    ) -> str:
+        payload = {
+            "schema_version": ANCHOR_SCHEMA,
+            "campaign_id": self.campaign_id,
+            "operation_id": operation_id,
+            "record": record,
+            "snapshot_sha256": snapshot_sha256,
+        }
+        return sha256_bytes(canonical(payload))
+
+    def _operation_marker(self, entry: dict) -> dict:
+        return {
+            "schema_version": ANCHOR_SCHEMA,
+            "campaign_id": self.campaign_id,
+            "operation_id": entry["operation_id"],
+            "operation_hash": entry["operation_hash"],
+            "record": entry["record"],
+            "snapshot_sha256": entry["snapshot_sha256"],
+            "previous_journal_hash": entry["previous_journal_hash"],
+            "entry_hash": entry["entry_hash"],
+        }
+
+    def _read_pending_marker(self) -> dict | None:
+        try:
+            raw = self.pending_path.read_bytes()
+        except FileNotFoundError:
+            return None
+        except OSError as exc:
+            raise DurableAnchorError(
+                "Cannot read pending operation marker"
+            ) from exc
+
+        try:
+            marker = json.loads(raw.decode("utf-8"))
+        except Exception as exc:
+            raise DurableAnchorError(
+                "Malformed pending operation marker"
+            ) from exc
+
+        required = {
+            "schema_version",
+            "campaign_id",
+            "operation_id",
+            "operation_hash",
+            "record",
+            "snapshot_sha256",
+            "previous_journal_hash",
+            "entry_hash",
+        }
+
+        if not isinstance(marker, dict) or set(marker) != required:
+            raise DurableAnchorError(
+                "Invalid pending operation marker structure"
+            )
+
+        if marker["schema_version"] != ANCHOR_SCHEMA:
+            raise DurableAnchorError(
+                "Pending marker schema mismatch"
+            )
+
+        if marker["campaign_id"] != self.campaign_id:
+            raise DurableAnchorError(
+                "Pending marker campaign mismatch"
+            )
+
+        if not isinstance(marker["operation_id"], str) or not marker["operation_id"]:
+            raise DurableAnchorError(
+                "Invalid pending marker operation ID"
+            )
+
+        if not isinstance(marker["record"], dict):
+            raise DurableAnchorError(
+                "Invalid pending marker record"
+            )
+
+        self._validate_record(marker["record"])
+
+        for name in (
+            "operation_hash",
+            "snapshot_sha256",
+            "entry_hash",
+        ):
+            value = marker[name]
+            if (
+                not isinstance(value, str)
+                or len(value) != 64
+                or any(c not in "0123456789abcdef" for c in value)
+            ):
+                raise DurableAnchorError(
+                    f"Invalid pending marker {name}"
+                )
+
+        predecessor = marker["previous_journal_hash"]
+        if predecessor is not None and (
+            not isinstance(predecessor, str)
+            or len(predecessor) != 64
+            or any(c not in "0123456789abcdef" for c in predecessor)
+        ):
+            raise DurableAnchorError(
+                "Invalid pending marker predecessor"
+            )
+
+        expected_hash = self._operation_hash(
+            marker["operation_id"],
+            marker["record"],
+            marker["snapshot_sha256"],
+        )
+
+        if marker["operation_hash"] != expected_hash:
+            raise DurableAnchorError(
+                "Pending marker operation hash mismatch"
+            )
+
+        if (
+            marker["record"].get("ledger_sha256")
+            != marker["snapshot_sha256"]
+        ):
+            raise DurableAnchorError(
+                "Pending marker snapshot binding mismatch"
+            )
+
+        return marker
+
+    def _write_pending_marker(self, entry: dict):
+        marker = self._operation_marker(entry)
+        self._atomic_write(
+            self.pending_path,
+            canonical(marker),
+        )
+
+    def _cleanup_pending_marker(self):
+        try:
+            self.pending_path.unlink()
+        except FileNotFoundError:
+            return
+
+        self._fsync_dir(self.pending_path.parent)
+
+    def _validate_marker_entry(
+        self,
+        marker: dict,
+        entry: dict,
+    ):
+        if not isinstance(entry, dict):
+            raise DurableAnchorError(
+                "Malformed operation entry"
+            )
+
+        if entry.get("operation_id") != marker["operation_id"]:
+            raise DurableAnchorError(
+                "Pending marker operation ID mismatch"
+            )
+
+        if entry.get("operation_hash") != marker["operation_hash"]:
+            raise DurableAnchorError(
+                "Pending marker operation hash mismatch"
+            )
+
+        if entry.get("record") != marker["record"]:
+            raise DurableAnchorError(
+                "Pending marker record mismatch"
+            )
+
+        if entry.get("snapshot_sha256") != marker["snapshot_sha256"]:
+            raise DurableAnchorError(
+                "Pending marker snapshot mismatch"
+            )
+
+        if (
+            entry.get("previous_journal_hash")
+            != marker["previous_journal_hash"]
+        ):
+            raise DurableAnchorError(
+                "Pending marker predecessor mismatch"
+            )
+
+        if entry.get("entry_hash") != marker["entry_hash"]:
+            raise DurableAnchorError(
+                "Pending marker journal entry mismatch"
+            )
+
+        expected_operation_hash = self._operation_hash(
+            entry["operation_id"],
+            entry["record"],
+            entry["snapshot_sha256"],
+        )
+
+        if entry["operation_hash"] != expected_operation_hash:
+            raise DurableAnchorError(
+                "Journal operation hash mismatch"
+            )
+
+        expected_marker = self._operation_marker(entry)
+        if marker != expected_marker:
+            raise DurableAnchorError(
+                "Pending marker payload disagreement"
+            )
+
+    def _check_pending_marker_state(
+        self,
+        head: dict,
+        committed: dict,
+        pending: list[dict],
+    ) -> str:
+        """
+        Validate the durable marker against the journal and head.
+
+        Returns:
+            "none": no marker and no pending operation.
+            "pending": marker exactly matches the pending entry.
+            "committed": marker matched the already-advanced head and
+                         cleanup was attempted.
+
+        This method never advances the head or publishes a ledger.
+        """
+        marker = self._read_pending_marker()
+
+        if marker is None:
+            if pending:
+                raise DurableAnchorError(
+                    "Prepared journal entry has no pending marker"
+                )
+            return "none"
+
+        if len(pending) > 1:
+            raise DurableAnchorError(
+                "Ambiguous pending marker state"
+            )
+
+        if pending:
+            self._validate_marker_entry(
+                marker,
+                pending[0],
+            )
+
+            if (
+                marker["previous_journal_hash"]
+                != head.get("journal_hash")
+            ):
+                raise DurableAnchorError(
+                    "Pending marker head predecessor mismatch"
+                )
+
+            return "pending"
+
+        # No journal successor exists. The marker is valid only if
+        # its exact operation is already represented by the committed
+        # head and its journal entry.
+        self._validate_marker_entry(
+            marker,
+            committed,
+        )
+
+        if (
+            head.get("journal_hash") != marker["entry_hash"]
+            or head.get("record") != marker["record"]
+            or head.get("snapshot_sha256") != marker["snapshot_sha256"]
+        ):
+            raise DurableAnchorError(
+                "Pending marker has no matching committed head"
+            )
+
+        # The head is already the commit point. Cleanup is the only
+        # permitted action in this state.
+        try:
+            self._cleanup_pending_marker()
+        except OSError:
+            # The head remains authoritative. A subsequent process
+            # can retry marker cleanup without another commit.
+            pass
+
+        return "committed"
+
 
     def _read_journal(self) -> list[dict]:
         if not self.journal_path.exists():
@@ -571,11 +850,18 @@ class DurableCampaignAnchor:
 
     def initialize(self, initial_ledger: dict):
         with self._lock():
-            if self.head_path.exists() or self.journal_path.exists():
+            if (
+                self.head_path.exists()
+                or self.journal_path.exists()
+                or self.pending_path.exists()
+            ):
                 raise DurableAnchorError("Anchor already initialized")
+
             if initial_ledger.get("version") != 0:
                 raise ValueError("Initial ledger must be version zero")
+
             digest = self.prepare_ledger_snapshot(initial_ledger)
+
             record = {
                 "campaign_id": self.campaign_id,
                 "version": 0,
@@ -585,10 +871,16 @@ class DurableCampaignAnchor:
                 "cumulative_actual_units": 0,
                 "cumulative_candidates": 0,
             }
+
             entry = self._make_entry(
-                record, digest, None, "genesis"
+                record,
+                digest,
+                None,
+                "genesis",
             )
+
             self._append_journal(entry)
+
             head = {
                 "schema_version": ANCHOR_SCHEMA,
                 "campaign_id": self.campaign_id,
@@ -596,6 +888,7 @@ class DurableCampaignAnchor:
                 "snapshot_sha256": digest,
                 "journal_hash": entry["entry_hash"],
             }
+
             self._write_head(head)
             self._publish_ledger(initial_ledger)
             return record
@@ -621,56 +914,88 @@ class DurableCampaignAnchor:
     def read(self, campaign_id: str) -> dict | None:
         if campaign_id != self.campaign_id:
             raise DurableAnchorError("Campaign identity mismatch")
+
         with self._lock():
             head = self._read_head()
+
             if head.get("campaign_id") != self.campaign_id:
                 raise DurableAnchorError("Head identity mismatch")
+
             entries = self._read_journal()
             committed, pending = self._validate_chain(entries, head)
+
+            self._check_pending_marker_state(
+                head,
+                committed,
+                pending,
+            )
+
             record = self._head_record(head)
             self._validate_record(record)
+
             ledger = self._read_snapshot(head["snapshot_sha256"])
             self._validate_snapshot_counters(record, ledger)
             self._validate_usage_convention(ledger)
+
             if pending:
                 raise PendingOperationError(
                     "Prepared operation requires explicit retry completion"
                 )
+
             return record
 
     def _read_unblocked_head(self):
         head = self._read_head()
         entries = self._read_journal()
         committed, pending = self._validate_chain(entries, head)
+
+        self._check_pending_marker_state(
+            head,
+            committed,
+            pending,
+        )
+
         if pending:
             raise PendingOperationError(
                 "Prepared operation requires explicit retry completion"
             )
+
         record = self._head_record(head)
         ledger = self._read_snapshot(head["snapshot_sha256"])
         self._validate_snapshot_counters(record, ledger)
         self._validate_usage_convention(ledger)
+
         return head, record, ledger, entries, committed
 
 
     def read_committed_allow_pending(self, campaign_id: str) -> dict | None:
         """
-        Read and validate committed state even when one structurally valid
-        prepared successor exists.
+        Read and validate committed state even when one structurally
+        valid prepared successor exists.
 
-        Read-only: this method never promotes, republishes, or resolves
-        a pending operation.
+        Read-only with respect to commitment: never promotes or
+        republishes a prepared operation.
+
+        May perform marker cleanup when the head already proves that
+        the operation committed.
         """
         if campaign_id != self.campaign_id:
             raise DurableAnchorError("Campaign identity mismatch")
 
         with self._lock():
             head = self._read_head()
+
             if head.get("campaign_id") != self.campaign_id:
                 raise DurableAnchorError("Head identity mismatch")
 
             entries = self._read_journal()
             committed, pending = self._validate_chain(entries, head)
+
+            self._check_pending_marker_state(
+                head,
+                committed,
+                pending,
+            )
 
             record = self._head_record(head)
             self._validate_record(record)
@@ -679,9 +1004,6 @@ class DurableCampaignAnchor:
             self._validate_snapshot_counters(record, ledger)
             self._validate_usage_convention(ledger)
 
-            # _validate_chain has already structurally validated the
-            # pending journal tail, if present. It is deliberately not
-            # promoted or interpreted as committed state here.
             return record
     def prepare_operation(
         self,
@@ -690,16 +1012,23 @@ class DurableCampaignAnchor:
         new_ledger: dict,
     ) -> dict:
         """
-        Persist a prepared successor without advancing the head.
+        Persist an identity-bound prepared successor.
 
-        Preparation is not a commit. A caller must explicitly retry
-        completion using the same operation ID and exact successor.
+        The durable marker is written and directory-fsynced before
+        the journal entry. Neither artifact commits the operation.
+        Only explicit completion can advance the head.
         """
         if not isinstance(operation_id, str) or not operation_id:
             raise ValueError("operation_id required")
+
         self._validate_record(new_record)
+
         if new_record["campaign_id"] != self.campaign_id:
             raise DurableAnchorError("Campaign identity mismatch")
+
+        if not isinstance(new_ledger, dict):
+            raise ValueError("Ledger must be a dict")
+
         if new_record["ledger_sha256"] != self._ledger_digest(new_ledger):
             raise DurableAnchorError("Record/ledger hash mismatch")
 
@@ -707,13 +1036,39 @@ class DurableCampaignAnchor:
             head, current, current_ledger, entries, committed = (
                 self._read_unblocked_head()
             )
+
+            # An operation ID cannot be reused for a different payload.
+            # Even an identical previously committed operation cannot
+            # be prepared again as a new journal operation.
+            for existing in entries:
+                if existing.get("operation_id") == operation_id:
+                    existing_hash = existing.get("operation_hash")
+
+                    proposed_hash = self._operation_hash(
+                        operation_id,
+                        new_record,
+                        new_record["ledger_sha256"],
+                    )
+
+                    if existing_hash != proposed_hash:
+                        raise DurableAnchorError(
+                            "Operation ID reused with different payload"
+                        )
+
+                    raise DurableAnchorError(
+                        "Operation ID already exists"
+                    )
+
             if new_record["version"] != current["version"] + 1:
                 raise DurableAnchorError("Invalid version transition")
+
             if new_record["previous_anchor_sha256"] != record_hash(current):
                 raise DurableAnchorError("Previous anchor hash mismatch")
+
             self._check_monotonic(current, new_record)
 
             snapshot_digest = self.prepare_ledger_snapshot(new_ledger)
+
             if snapshot_digest != new_record["ledger_sha256"]:
                 raise DurableAnchorError("Snapshot hash mismatch")
 
@@ -723,7 +1078,29 @@ class DurableCampaignAnchor:
                 head["journal_hash"],
                 operation_id,
             )
+
+            entry["operation_hash"] = self._operation_hash(
+                operation_id,
+                new_record,
+                snapshot_digest,
+            )
+
+            # Recompute after adding operation_hash. The journal hash
+            # consequently authenticates the operation identity too.
+            entry["entry_hash"] = record_hash({
+                key: value
+                for key, value in entry.items()
+                if key != "entry_hash"
+            })
+
+            # Required persistence order:
+            # 1. Atomic marker replacement.
+            # 2. Marker file fsync and parent-directory fsync.
+            # 3. Journal append and journal fsync.
+            # 4. Journal parent-directory fsync.
+            self._write_pending_marker(entry)
             self._append_journal(entry)
+
             return entry
 
     def complete_prepared_operation(
@@ -734,48 +1111,139 @@ class DurableCampaignAnchor:
         new_ledger: dict,
     ) -> dict:
         """
-        Explicit retry-completion path.
+        Explicit, identity-bound completion of a prepared operation.
 
-        Only the exact pending operation can be promoted. Ordinary recovery
-        and read never promote a prepared record.
+        The head replacement is the sole commit point.
+
+        If the head already advanced and the matching marker remains,
+        this method recognizes the existing commit and performs
+        cleanup only. It never advances the head twice.
         """
-        if not operation_id:
+        if not isinstance(operation_id, str) or not operation_id:
             raise ValueError("operation_id required")
+
+        if (
+            isinstance(expected_version, bool)
+            or not isinstance(expected_version, int)
+            or expected_version < 0
+        ):
+            raise ValueError("Invalid expected_version")
+
         self._validate_record(new_record)
+
         if new_record["campaign_id"] != self.campaign_id:
             raise DurableAnchorError("Campaign identity mismatch")
-        if new_record["ledger_sha256"] != self._ledger_digest(new_ledger):
+
+        if not isinstance(new_ledger, dict):
+            raise ValueError("Ledger must be a dict")
+
+        supplied_digest = self._ledger_digest(new_ledger)
+
+        if new_record["ledger_sha256"] != supplied_digest:
             raise DurableAnchorError("Record/ledger hash mismatch")
+
+        supplied_operation_hash = self._operation_hash(
+            operation_id,
+            new_record,
+            supplied_digest,
+        )
 
         with self._lock():
             head = self._read_head()
             entries = self._read_journal()
             committed, pending = self._validate_chain(entries, head)
-            current = self._head_record(head)
-            if current["version"] != expected_version:
-                raise DurableAnchorError("CAS version conflict")
+
+            marker = self._read_pending_marker()
+
+            if marker is None:
+                if pending:
+                    raise DurableAnchorError(
+                        "Prepared journal entry has no pending marker"
+                    )
+
+                raise DurableAnchorError(
+                    "No matching prepared operation"
+                )
+
+            # Case 1: the head has already advanced.
+            # Validate the committed entry against the marker before
+            # allowing cleanup. Never perform another head replacement.
+            if not pending:
+                self._validate_marker_entry(marker, committed)
+
+                current = self._head_record(head)
+                self._validate_record(current)
+
+                if (
+                    head.get("journal_hash") != marker["entry_hash"]
+                    or current != new_record
+                    or marker["operation_id"] != operation_id
+                    or marker["operation_hash"] != supplied_operation_hash
+                    or current["version"] != expected_version + 1
+                ):
+                    raise DurableAnchorError(
+                        "Committed operation retry identity mismatch"
+                    )
+
+                ledger = self._read_snapshot(head["snapshot_sha256"])
+                self._validate_snapshot_counters(current, ledger)
+                self._validate_usage_convention(ledger)
+
+                if ledger != new_ledger:
+                    raise DurableAnchorError(
+                        "Committed retry ledger mismatch"
+                    )
+
+                # This is cleanup-only recovery. The head already
+                # proves commitment. Do not publish or count again.
+                try:
+                    self._cleanup_pending_marker()
+                except OSError:
+                    pass
+
+                return current
+
             if len(pending) != 1:
-                raise DurableAnchorError("No unique prepared operation")
+                raise DurableAnchorError(
+                    "No unique prepared operation"
+                )
 
             entry = pending[0]
+
+            self._validate_marker_entry(marker, entry)
+
+            current = self._head_record(head)
+            self._validate_record(current)
+
+            if current["version"] != expected_version:
+                raise DurableAnchorError("CAS version conflict")
+
             if entry["operation_id"] != operation_id:
                 raise DurableAnchorError("Retry operation ID mismatch")
+
+            if entry["operation_hash"] != supplied_operation_hash:
+                raise DurableAnchorError("Retry operation payload mismatch")
+
             if entry["record"] != new_record:
                 raise DurableAnchorError("Retry record mismatch")
-            if entry["snapshot_sha256"] != new_record["ledger_sha256"]:
-                raise DurableAnchorError("Retry snapshot mismatch")
-            if entry["snapshot_sha256"] != self._ledger_digest(new_ledger):
+
+            if entry["snapshot_sha256"] != supplied_digest:
                 raise DurableAnchorError("Retry ledger mismatch")
+
             if entry["previous_journal_hash"] != head["journal_hash"]:
                 raise DurableAnchorError("Prepared predecessor mismatch")
+
             if new_record["previous_anchor_sha256"] != record_hash(current):
                 raise DurableAnchorError("Retry predecessor hash mismatch")
 
             ledger = self._read_snapshot(entry["snapshot_sha256"])
+
+            if ledger != new_ledger:
+                raise DurableAnchorError("Retry snapshot payload mismatch")
+
             self._validate_snapshot_counters(new_record, ledger)
             self._validate_usage_convention(ledger)
 
-            # The head replacement is the commit point.
             new_head = {
                 "schema_version": ANCHOR_SCHEMA,
                 "campaign_id": self.campaign_id,
@@ -783,28 +1251,55 @@ class DurableCampaignAnchor:
                 "snapshot_sha256": entry["snapshot_sha256"],
                 "journal_hash": entry["entry_hash"],
             }
+
+            # THE SOLE COMMIT POINT.
             self._write_head(new_head)
+
+            # Publication follows the committed head. It cannot
+            # authorize or reverse the commit.
             self._publish_ledger(ledger)
+
+            # Cleanup failure does not undo or invalidate the commit.
+            # The next process recognizes the advanced head and retries
+            # cleanup only.
+            try:
+                self._cleanup_pending_marker()
+            except OSError:
+                pass
+
             return new_record
 
     def reconcile_committed_head(self):
         """
-        Republish the exact committed snapshot after a head commit.
+        Republish the exact committed snapshot.
 
-        Does not promote prepared records and does not fabricate usage.
+        Does not promote prepared records.
+
+        If a pending marker belongs to the already-advanced head,
+        marker cleanup is permitted without another commitment.
         """
         with self._lock():
             head = self._read_head()
             entries = self._read_journal()
             committed, pending = self._validate_chain(entries, head)
+
+            self._check_pending_marker_state(
+                head,
+                committed,
+                pending,
+            )
+
             if pending:
                 raise PendingOperationError(
                     "Prepared operation requires explicit retry completion"
                 )
+
             record = self._head_record(head)
             ledger = self._read_snapshot(head["snapshot_sha256"])
+
             self._validate_snapshot_counters(record, ledger)
             self._validate_usage_convention(ledger)
+
             self._publish_ledger(ledger)
             return ledger
 
