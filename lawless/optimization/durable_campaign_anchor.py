@@ -1189,7 +1189,7 @@ class DurableCampaignAnchor:
                 self._validate_snapshot_counters(current, ledger)
                 self._validate_usage_convention(ledger)
 
-                if ledger != new_ledger:
+                if canonical(ledger) != canonical(new_ledger):
                     raise DurableAnchorError(
                         "Committed retry ledger mismatch"
                     )
@@ -1238,7 +1238,7 @@ class DurableCampaignAnchor:
 
             ledger = self._read_snapshot(entry["snapshot_sha256"])
 
-            if ledger != new_ledger:
+            if canonical(ledger) != canonical(new_ledger):
                 raise DurableAnchorError("Retry snapshot payload mismatch")
 
             self._validate_snapshot_counters(new_record, ledger)

@@ -253,7 +253,20 @@ class CampaignAccounting:
             self._write_local(initial)
             self.ledger = initial
         else:
-            self.ledger = self._read_local()
+            durable_recovery = getattr(
+                anchor, "reconcile_committed_head", None
+            )
+            if callable(durable_recovery):
+                recovered = durable_recovery()
+                if not isinstance(recovered, dict):
+                    raise CampaignAnchorError(
+                        "Durable reconciliation returned invalid ledger"
+                    )
+                self.ledger = _ledger_from_dict(recovered)
+                self._write_local(self.ledger)
+            else:
+                self.ledger = self._read_local()
+
             self._validate_identity(
                 manifest_sha256,
                 schedule_sha256,
@@ -391,15 +404,27 @@ class CampaignAccounting:
         if anchor is None:
             raise CampaignAnchorError("Trusted anchor is missing")
 
+        # Normalize the supported committed-record representations.
+        if isinstance(anchor, dict):
+            anchor_fields = anchor
+        elif isinstance(anchor, AnchorRecord):
+            anchor_fields = asdict(anchor)
+        else:
+            raise CampaignAnchorError(
+                "Trusted anchor returned an invalid record"
+            )
+
         if (
-            anchor.campaign_id != ledger.campaign_id
-            or anchor.version != ledger.version
-            or anchor.ledger_sha256 != _ledger_hash(ledger)
-            or anchor.cumulative_reserved_units != reserved
-            or anchor.cumulative_actual_units != actual
-            or anchor.cumulative_candidates != candidates
+            anchor_fields.get("campaign_id") != ledger.campaign_id
+            or anchor_fields.get("version") != ledger.version
+            or anchor_fields.get("ledger_sha256") != _ledger_hash(ledger)
+            or anchor_fields.get("cumulative_reserved_units") != reserved
+            or anchor_fields.get("cumulative_actual_units") != actual
+            or anchor_fields.get("cumulative_candidates") != candidates
         ):
-            raise CampaignAnchorError("Local ledger differs from anchor")
+            raise CampaignAnchorError(
+                "Ledger differs from trusted anchor"
+            )
     def _validate_proposed(self, ledger: CampaignLedger) -> None:
         reservations = {
             item.reservation_id: item
@@ -440,13 +465,29 @@ class CampaignAccounting:
         if candidates > ledger.candidate_limit:
             raise CampaignIntegrityError("Proposed candidate budget exceeded")
 
+    def _has_durable_operation_protocol(self) -> bool:
+        return all(
+            callable(getattr(self.anchor, name, None))
+            for name in (
+                "prepare_operation",
+                "complete_prepared_operation",
+                "reconcile_committed_head",
+            )
+        )
+
     def _commit(self, new_ledger: CampaignLedger) -> None:
         self.validate()
         current = self.ledger
         if new_ledger.version != current.version + 1:
-            raise CampaignIntegrityError("Invalid ledger version transition")
+            raise CampaignIntegrityError(
+                "Invalid ledger version transition"
+            )
 
         self._validate_proposed(new_ledger)
+
+        if self._has_durable_operation_protocol():
+            self._commit_durable(current, new_ledger)
+            return
 
         previous_anchor = self.anchor.read(self.campaign_id)
         if previous_anchor is None:
@@ -472,6 +513,96 @@ class CampaignAccounting:
         if accepted != anchor_record:
             raise CampaignAnchorError("Anchor update was not confirmed")
 
+        self._write_local(new_ledger)
+        self.ledger = new_ledger
+
+    def _commit_durable(
+        self,
+        current: CampaignLedger,
+        new_ledger: CampaignLedger,
+    ) -> None:
+        committed = self.anchor.read_committed_allow_pending(
+            self.campaign_id
+        )
+        if committed is None:
+            raise CampaignAnchorError("Trusted anchor is missing")
+
+        if (
+            committed["campaign_id"] != current.campaign_id
+            or committed["version"] != current.version
+            or committed["ledger_sha256"] != _ledger_hash(current)
+            or committed["cumulative_reserved_units"]
+            != current.cumulative_reserved_units
+            or committed["cumulative_actual_units"]
+            != current.cumulative_actual_units
+            or committed["cumulative_candidates"]
+            != current.cumulative_candidates
+        ):
+            raise CampaignAnchorError(
+                "Local ledger differs from committed head"
+            )
+
+        record = AnchorRecord(
+            campaign_id=self.campaign_id,
+            version=new_ledger.version,
+            ledger_sha256=_ledger_hash(new_ledger),
+            previous_anchor_sha256=_sha256(
+                _canonical(committed)
+            ),
+            cumulative_reserved_units=(
+                new_ledger.cumulative_reserved_units
+            ),
+            cumulative_actual_units=(
+                new_ledger.cumulative_actual_units
+            ),
+            cumulative_candidates=(
+                new_ledger.cumulative_candidates
+            ),
+        )
+
+        new_record = asdict(record)
+        new_payload = _ledger_payload(new_ledger)
+
+        operation_id = (
+            "campaign-accounting-v1-"
+            + _sha256(
+                _canonical({
+                    "campaign_id": self.campaign_id,
+                    "record": new_record,
+                    "ledger": new_payload,
+                })
+            )
+        )
+
+        try:
+            self.anchor.prepare_operation(
+                operation_id,
+                new_record,
+                new_payload,
+            )
+        except Exception:
+            # Preparation may have already persisted this exact
+            # successor before a failure was reported. Completion
+            # is the explicit identity-bound retry boundary.
+            # The completion API must reject any nonmatching
+            # operation, predecessor, or payload.
+            pass
+
+        accepted = self.anchor.complete_prepared_operation(
+            operation_id,
+            current.version,
+            new_record,
+            new_payload,
+        )
+
+        if accepted != new_record:
+            raise CampaignAnchorError(
+                "Durable completion was not confirmed"
+            )
+
+        # Publication follows the durable head advancement.
+        # A failure here leaves the commit intact and is recoverable
+        # through reconcile_committed_head() on the next reopen.
         self._write_local(new_ledger)
         self.ledger = new_ledger
 
