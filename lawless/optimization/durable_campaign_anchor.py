@@ -471,35 +471,96 @@ class DurableCampaignAnchor:
         if len(set(entry_hashes)) != len(entry_hashes):
             raise DurableAnchorError("Duplicate journal entries")
 
-        if head.get("journal_hash") not in entry_hashes:
+        head_journal_hash = head.get("journal_hash")
+        if head_journal_hash not in entry_hashes:
             raise DurableAnchorError("Head not bound to journal")
 
-        index = entry_hashes.index(head["journal_hash"])
+        index = entry_hashes.index(head_journal_hash)
         committed = entries[index]
+
         if committed.get("record") != head.get("record"):
             raise DurableAnchorError("Head record differs from journal")
         if committed.get("snapshot_sha256") != head.get("snapshot_sha256"):
             raise DurableAnchorError("Head snapshot differs from journal")
 
-        # All entries through the head must form the predecessor chain.
-        previous = None
-        for entry in entries[: index + 1]:
-            if entry.get("previous_journal_hash") != previous:
-                raise DurableAnchorError("Journal chain broken")
-            previous = entry["entry_hash"]
+        # Validate the entire committed journal history, including the
+        # historical anchor-record chain and cumulative accounting counters.
+        previous_journal_hash = None
+        previous_record = None
 
-        # Entries after the head are pending, not authority.
+        for position, entry in enumerate(entries[: index + 1]):
+            if entry.get("previous_journal_hash") != previous_journal_hash:
+                raise DurableAnchorError("Journal chain broken")
+
+            record = entry.get("record")
+            if not isinstance(record, dict):
+                raise DurableAnchorError("Malformed journal record")
+
+            self._validate_record(record)
+
+            snapshot_sha256 = entry.get("snapshot_sha256")
+            if snapshot_sha256 != record.get("ledger_sha256"):
+                raise DurableAnchorError("Journal snapshot binding mismatch")
+
+            if position == 0:
+                if record["version"] != 0:
+                    raise DurableAnchorError("Invalid genesis version")
+                if record["previous_anchor_sha256"] is not None:
+                    raise DurableAnchorError("Invalid genesis predecessor")
+
+                for name in (
+                    "cumulative_reserved_units",
+                    "cumulative_actual_units",
+                    "cumulative_candidates",
+                ):
+                    if record[name] != 0:
+                        raise DurableAnchorError("Invalid genesis counters")
+            else:
+                if record["version"] != previous_record["version"] + 1:
+                    raise DurableAnchorError("Committed version transition")
+
+                if record["previous_anchor_sha256"] != record_hash(
+                    previous_record
+                ):
+                    raise DurableAnchorError("Committed anchor chain broken")
+
+                self._check_monotonic(previous_record, record)
+
+            previous_record = record
+            previous_journal_hash = entry["entry_hash"]
+
+        # Entries after the head are pending, not authority. Permit only
+        # one exact successor and validate its structural predecessor,
+        # version, record digest binding, and counter monotonicity.
         pending = entries[index + 1:]
+
         if pending:
             if len(pending) != 1:
                 raise DurableAnchorError("Ambiguous prepared operations")
+
             entry = pending[0]
-            if entry.get("previous_journal_hash") != head["journal_hash"]:
+
+            if entry.get("previous_journal_hash") != head_journal_hash:
                 raise DurableAnchorError("Prepared operation fork")
-            if entry.get("record", {}).get("version") != (
-                head["record"]["version"] + 1
-            ):
+
+            record = entry.get("record")
+            if not isinstance(record, dict):
+                raise DurableAnchorError("Malformed prepared record")
+
+            self._validate_record(record)
+
+            if record["version"] != head["record"]["version"] + 1:
                 raise DurableAnchorError("Prepared version mismatch")
+
+            if record["previous_anchor_sha256"] != record_hash(
+                head["record"]
+            ):
+                raise DurableAnchorError("Prepared anchor chain broken")
+
+            if entry.get("snapshot_sha256") != record["ledger_sha256"]:
+                raise DurableAnchorError("Prepared snapshot binding mismatch")
+
+            self._check_monotonic(head["record"], record)
 
         return committed, pending
 

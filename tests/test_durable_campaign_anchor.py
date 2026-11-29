@@ -517,3 +517,201 @@ def test_incomplete_journal_tail_fails_closed(tmp_path):
     with pytest.raises(DurableAnchorError):
         a.read("campaign-test")
 
+
+# C12 Increment 2: historical chain validation repair tests.
+
+
+def _create_committed_chain(path, operation_count=3):
+    a = create(path)
+    current = a.read("campaign-test")
+
+    for version in range(1, operation_count + 1):
+        reserved = version * 10
+        actual = version * 2
+        candidates = version
+
+        new = ledger(
+            version=version,
+            reserved=reserved,
+            actual=actual,
+            candidates=candidates,
+        )
+        digest = sha256_bytes(canonical(new))
+        proposed = record(
+            digest,
+            version,
+            current,
+            reserved=reserved,
+            actual=actual,
+            candidates=candidates,
+        )
+
+        operation_id = f"chain-operation-{version}"
+        a.prepare_operation(operation_id, proposed, new)
+        a.complete_prepared_operation(
+            operation_id, version - 1, proposed, new
+        )
+        current = proposed
+
+    return a
+
+
+def _rewrite_historical_chain(a, entries, head, broken_anchor_position=None):
+    """
+    Recompute entry hashes and journal links after adversarial record
+    mutations. Rebuild anchor predecessor hashes except at the designated
+    broken position, so each fixture is hash-consistent internally.
+    """
+    previous_journal_hash = None
+    previous_record = None
+
+    for position, entry in enumerate(entries):
+        entry["previous_journal_hash"] = previous_journal_hash
+
+        rec = entry["record"]
+
+        if position == 0:
+            rec["previous_anchor_sha256"] = None
+        elif position != broken_anchor_position:
+            rec["previous_anchor_sha256"] = record_hash(previous_record)
+
+        entry["snapshot_sha256"] = rec["ledger_sha256"]
+        entry["entry_hash"] = record_hash({
+            key: value for key, value in entry.items()
+            if key != "entry_hash"
+        })
+
+        previous_journal_hash = entry["entry_hash"]
+        previous_record = rec
+
+    head["journal_hash"] = entries[-1]["entry_hash"]
+    head["record"] = entries[-1]["record"]
+    head["snapshot_sha256"] = entries[-1]["snapshot_sha256"]
+
+    a.journal_path.write_bytes(
+        b"".join(canonical(entry) + b"\n" for entry in entries)
+    )
+    a._write_head(head)
+
+
+def _mutated_chain_fixture(path, mutate, broken_anchor_position=None):
+    a = _create_committed_chain(path, operation_count=3)
+    entries = a._read_journal()
+    head = a._read_head()
+
+    mutate(entries)
+
+    _rewrite_historical_chain(
+        a,
+        entries,
+        head,
+        broken_anchor_position=broken_anchor_position,
+    )
+    return a
+
+
+def test_historical_version_skip_rejected(tmp_path):
+    def mutate(entries):
+        entries[1]["record"]["version"] = 2
+
+    a = _mutated_chain_fixture(tmp_path, mutate)
+
+    with pytest.raises(DurableAnchorError):
+        a.read("campaign-test")
+
+
+def test_historical_version_regression_rejected(tmp_path):
+    def mutate(entries):
+        entries[2]["record"]["version"] = 1
+
+    a = _mutated_chain_fixture(tmp_path, mutate)
+
+    with pytest.raises(DurableAnchorError):
+        a.read("campaign-test")
+
+
+def test_historical_previous_anchor_mismatch_rejected(tmp_path):
+    def mutate(entries):
+        entries[2]["record"]["previous_anchor_sha256"] = "0" * 64
+
+    a = _mutated_chain_fixture(
+        tmp_path,
+        mutate,
+        broken_anchor_position=2,
+    )
+
+    with pytest.raises(DurableAnchorError):
+        a.read("campaign-test")
+
+
+@pytest.mark.parametrize(
+    "counter",
+    [
+        "cumulative_reserved_units",
+        "cumulative_actual_units",
+        "cumulative_candidates",
+    ],
+)
+def test_historical_counter_regression_rejected(tmp_path, counter):
+    def mutate(entries):
+        entries[2]["record"][counter] = 0
+
+    a = _mutated_chain_fixture(tmp_path, mutate)
+
+    with pytest.raises(DurableAnchorError):
+        a.read("campaign-test")
+
+
+def test_valid_multi_operation_chain_recovers_in_fresh_process(tmp_path):
+    a = _create_committed_chain(tmp_path, operation_count=3)
+    committed = a.read("campaign-test")
+
+    assert committed["version"] == 3
+    assert committed["cumulative_reserved_units"] == 30
+    assert committed["cumulative_actual_units"] == 6
+    assert committed["cumulative_candidates"] == 3
+
+    script = """
+import sys
+from lawless.optimization.durable_campaign_anchor import DurableCampaignAnchor
+
+p = sys.argv[1]
+a = DurableCampaignAnchor(p, 'campaign-test', %r, %r, 10000000, 100)
+record = a.read('campaign-test')
+assert record['version'] == 3
+assert record['cumulative_reserved_units'] == 30
+assert record['cumulative_actual_units'] == 6
+assert record['cumulative_candidates'] == 3
+""" % (MANIFEST, SCHEDULE)
+
+    subprocess.run(
+        [sys.executable, "-c", script, str(tmp_path)],
+        check=True,
+    )
+
+
+def test_valid_committed_ledger_reconciliation_in_fresh_process(tmp_path):
+    a = _create_committed_chain(tmp_path, operation_count=3)
+    committed = a.read("campaign-test")
+
+    assert committed["version"] == 3
+
+    script = """
+import sys
+from lawless.optimization.durable_campaign_anchor import DurableCampaignAnchor
+
+p = sys.argv[1]
+a = DurableCampaignAnchor(p, 'campaign-test', %r, %r, 10000000, 100)
+ledger = a.reconcile_committed_head()
+assert ledger['version'] == 3
+assert ledger['cumulative_reserved_units'] == 30
+assert ledger['cumulative_actual_units'] == 6
+assert ledger['cumulative_candidates'] == 3
+assert a.read('campaign-test')['version'] == 3
+""" % (MANIFEST, SCHEDULE)
+
+    subprocess.run(
+        [sys.executable, "-c", script, str(tmp_path)],
+        check=True,
+    )
+
