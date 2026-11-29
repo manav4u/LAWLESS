@@ -715,3 +715,172 @@ assert a.read('campaign-test')['version'] == 3
         check=True,
     )
 
+# C12 Increment 3 Delivery 1: committed-state reads with a pending tail.
+
+
+def test_read_committed_allow_pending_returns_head_without_promotion(
+    tmp_path,
+):
+    a = create(tmp_path)
+    committed = a.read("campaign-test")
+
+    proposed_ledger = ledger(
+        version=1,
+        reserved=5,
+        candidates=1,
+    )
+    digest = sha256_bytes(canonical(proposed_ledger))
+    proposed = record(
+        digest,
+        1,
+        committed,
+        reserved=5,
+        candidates=1,
+    )
+
+    a.prepare_operation(
+        "read-pending-001",
+        proposed,
+        proposed_ledger,
+    )
+
+    result = a.read_committed_allow_pending("campaign-test")
+
+    assert result == committed
+    assert result["version"] == 0
+    assert a._read_head()["record"] == committed
+
+    # The pending successor remains present and is not promoted.
+    entries = a._read_journal()
+    assert len(entries) == 2
+    assert entries[-1]["operation_id"] == "read-pending-001"
+    assert entries[-1]["record"] == proposed
+
+
+def test_strict_read_still_rejects_pending_after_tolerant_read(tmp_path):
+    a = create(tmp_path)
+    committed = a.read("campaign-test")
+
+    proposed_ledger = ledger(
+        version=1,
+        reserved=6,
+        candidates=1,
+    )
+    digest = sha256_bytes(canonical(proposed_ledger))
+    proposed = record(
+        digest,
+        1,
+        committed,
+        reserved=6,
+        candidates=1,
+    )
+
+    a.prepare_operation(
+        "strict-read-pending-001",
+        proposed,
+        proposed_ledger,
+    )
+
+    assert a.read_committed_allow_pending("campaign-test") == committed
+
+    with pytest.raises(PendingOperationError):
+        a.read("campaign-test")
+
+    assert a._read_head()["record"] == committed
+
+
+def test_fresh_process_tolerant_read_does_not_promote_pending(tmp_path):
+    a = create(tmp_path)
+    committed = a.read("campaign-test")
+
+    proposed_ledger = ledger(
+        version=1,
+        reserved=7,
+        candidates=1,
+    )
+    digest = sha256_bytes(canonical(proposed_ledger))
+    proposed = record(
+        digest,
+        1,
+        committed,
+        reserved=7,
+        candidates=1,
+    )
+
+    a.prepare_operation(
+        "fresh-tolerant-read-001",
+        proposed,
+        proposed_ledger,
+    )
+
+    script = """
+import sys
+from lawless.optimization.durable_campaign_anchor import (
+    DurableCampaignAnchor,
+    PendingOperationError,
+)
+
+path = sys.argv[1]
+anchor = DurableCampaignAnchor(
+    path, 'campaign-test', %r, %r, 10000000, 100
+)
+
+record = anchor.read_committed_allow_pending('campaign-test')
+assert record['version'] == 0
+assert record['cumulative_reserved_units'] == 0
+assert anchor._read_head()['record'] == record
+
+try:
+    anchor.read('campaign-test')
+except PendingOperationError:
+    pass
+else:
+    raise AssertionError('strict read accepted pending operation')
+
+assert anchor._read_head()['record'] == record
+entries = anchor._read_journal()
+assert len(entries) == 2
+assert entries[-1]['operation_id'] == 'fresh-tolerant-read-001'
+""" % (MANIFEST, SCHEDULE)
+
+    subprocess.run(
+        [sys.executable, "-c", script, str(tmp_path)],
+        check=True,
+    )
+
+    # The independent process did not advance the commit point.
+    assert a._read_head()["record"] == committed
+    with pytest.raises(PendingOperationError):
+        a.read("campaign-test")
+
+
+def test_tolerant_read_does_not_allow_reconciliation_with_pending(tmp_path):
+    a = create(tmp_path)
+    committed = a.read("campaign-test")
+
+    proposed_ledger = ledger(
+        version=1,
+        reserved=8,
+        candidates=1,
+    )
+    digest = sha256_bytes(canonical(proposed_ledger))
+    proposed = record(
+        digest,
+        1,
+        committed,
+        reserved=8,
+        candidates=1,
+    )
+
+    a.prepare_operation(
+        "reconcile-pending-001",
+        proposed,
+        proposed_ledger,
+    )
+
+    assert a.read_committed_allow_pending("campaign-test") == committed
+
+    with pytest.raises(PendingOperationError):
+        a.reconcile_committed_head()
+
+    assert a._read_head()["record"] == committed

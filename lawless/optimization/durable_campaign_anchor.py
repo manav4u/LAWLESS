@@ -652,6 +652,37 @@ class DurableCampaignAnchor:
         self._validate_usage_convention(ledger)
         return head, record, ledger, entries, committed
 
+
+    def read_committed_allow_pending(self, campaign_id: str) -> dict | None:
+        """
+        Read and validate committed state even when one structurally valid
+        prepared successor exists.
+
+        Read-only: this method never promotes, republishes, or resolves
+        a pending operation.
+        """
+        if campaign_id != self.campaign_id:
+            raise DurableAnchorError("Campaign identity mismatch")
+
+        with self._lock():
+            head = self._read_head()
+            if head.get("campaign_id") != self.campaign_id:
+                raise DurableAnchorError("Head identity mismatch")
+
+            entries = self._read_journal()
+            committed, pending = self._validate_chain(entries, head)
+
+            record = self._head_record(head)
+            self._validate_record(record)
+
+            ledger = self._read_snapshot(head["snapshot_sha256"])
+            self._validate_snapshot_counters(record, ledger)
+            self._validate_usage_convention(ledger)
+
+            # _validate_chain has already structurally validated the
+            # pending journal tail, if present. It is deliberately not
+            # promoted or interpreted as committed state here.
+            return record
     def prepare_operation(
         self,
         operation_id: str,

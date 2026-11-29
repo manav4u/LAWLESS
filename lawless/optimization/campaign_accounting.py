@@ -120,6 +120,15 @@ class MemoryCampaignAnchor:
         self._records[campaign_id] = new_record
         return new_record
 
+    def read_committed_allow_pending(self, campaign_id: str):
+        """
+        Return the committed record through the common anchor interface.
+
+        The in-memory anchor has no prepared journal entries or pending
+        operation state, so its ordinary read is already authoritative.
+        """
+        return self.read(campaign_id)
+
 
 def _canonical(value) -> bytes:
     return json.dumps(
@@ -376,7 +385,9 @@ class CampaignAccounting:
             if not usage.terminal_status or not usage.measurement_source:
                 raise CampaignIntegrityError("Incomplete usage record")
 
-        anchor = self.anchor.read(self.campaign_id)
+        anchor = self.anchor.read_committed_allow_pending(
+            self.campaign_id
+        )
         if anchor is None:
             raise CampaignAnchorError("Trusted anchor is missing")
 
@@ -389,7 +400,6 @@ class CampaignAccounting:
             or anchor.cumulative_candidates != candidates
         ):
             raise CampaignAnchorError("Local ledger differs from anchor")
-
     def _validate_proposed(self, ledger: CampaignLedger) -> None:
         reservations = {
             item.reservation_id: item

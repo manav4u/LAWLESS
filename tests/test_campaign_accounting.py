@@ -198,3 +198,15 @@ def test_reservation_survives_restart_and_usage_is_separate(tmp_path):
     assert final.ledger.cumulative_actual_units == 250
     assert final.remaining_reserved_budget == 600
     assert final.remaining_candidate_budget == 15
+
+def test_memory_anchor_supports_committed_read_interface(tmp_path):
+    accounting, anchor, _ = create_campaign(tmp_path)
+
+    accounting.reserve("r1", 300, 4, "run1")
+
+    assert (
+        anchor.read_committed_allow_pending("test-campaign")
+        == anchor.read("test-campaign")
+    )
+
+    accounting.validate()
