@@ -574,26 +574,33 @@ class CampaignAccounting:
             )
         )
 
+        prepare_error = None
+
         try:
             self.anchor.prepare_operation(
                 operation_id,
                 new_record,
                 new_payload,
             )
-        except Exception:
-            # Preparation may have already persisted this exact
-            # successor before a failure was reported. Completion
-            # is the explicit identity-bound retry boundary.
-            # The completion API must reject any nonmatching
-            # operation, predecessor, or payload.
-            pass
+        except Exception as exc:
+            prepare_error = exc
 
-        accepted = self.anchor.complete_prepared_operation(
-            operation_id,
-            current.version,
-            new_record,
-            new_payload,
-        )
+        try:
+            accepted = self.anchor.complete_prepared_operation(
+                operation_id,
+                current.version,
+                new_record,
+                new_payload,
+            )
+        except Exception as completion_error:
+            if prepare_error is not None:
+                raise CampaignAnchorError(
+                    "Preparation failed and identity-bound completion "
+                    "could not be confirmed; prepare failure: "
+                    f"{type(prepare_error).__name__}: {prepare_error}"
+                ) from completion_error
+
+            raise
 
         if accepted != new_record:
             raise CampaignAnchorError(
