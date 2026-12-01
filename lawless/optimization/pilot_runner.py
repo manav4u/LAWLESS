@@ -359,7 +359,7 @@ def _result(terminal, error, state, accounting, out, search_complete):
     }
 
 
-def run_pilot(
+def _run_pilot_impl(
     repo_root,
     authorization_path,
     run_root,
@@ -853,3 +853,159 @@ def run_pilot(
     return _result(
         terminal, error, state, accounting, out, search_complete
     )
+
+
+def _campaign_evidence_manifest(run_root):
+    """
+    Build a deterministic evidence manifest accepted by the campaign
+    finalization normalizer.
+    """
+    import hashlib
+
+    root = Path(run_root).resolve(strict=True)
+
+    if not root.is_dir():
+        raise ValueError("Evidence run_root must be a directory")
+
+    files = []
+
+    for path in sorted(root.rglob("*")):
+        if not path.is_file():
+            continue
+
+        resolved = path.resolve(strict=True)
+
+        if resolved == root or not resolved.is_relative_to(root):
+            raise ValueError("Evidence file resolves outside run_root")
+
+        relative = path.relative_to(root).as_posix()
+
+        digest = hashlib.sha256()
+        with resolved.open("rb") as stream:
+            while True:
+                chunk = stream.read(1024 * 1024)
+                if not chunk:
+                    break
+                digest.update(chunk)
+
+        files.append({
+            "path": relative,
+            "sha256": digest.hexdigest(),
+        })
+
+    return {"files": files}
+
+
+def run_pilot(
+    repo_root,
+    authorization_path,
+    run_root,
+    *,
+    resume=False,
+    adapter_factory=None,
+    watchdog_enabled=True,
+    schedule=None,
+    campaign_root=None,
+    compute_limit_units=None,
+    reservation_allowance_units=None,
+):
+    """
+    Run the pilot, optionally under durable campaign accounting.
+
+    Campaign configuration is all-or-none. Omitting all three campaign
+    arguments preserves the legacy runner path.
+    """
+    campaign_values = (
+        campaign_root,
+        compute_limit_units,
+        reservation_allowance_units,
+    )
+
+    configured = tuple(value is not None for value in campaign_values)
+
+    if any(configured) and not all(configured):
+        raise ValueError(
+            "campaign_root, compute_limit_units, and "
+            "reservation_allowance_units must be supplied together"
+        )
+
+    if not all(configured):
+        return _run_pilot_impl(
+            repo_root,
+            authorization_path,
+            run_root,
+            resume=resume,
+            adapter_factory=adapter_factory,
+            watchdog_enabled=watchdog_enabled,
+            schedule=schedule,
+        )
+
+    from lawless.optimization.campaign_lifecycle import (
+        prepare_campaign_run,
+    )
+
+    normalized_schedule = _normalize_schedule(schedule)
+    candidate_budget = _schedule_candidate_budget(normalized_schedule)
+
+    session = None
+
+    try:
+        # Campaign authorization is deliberately performed before
+        # the legacy runner creates or modifies run state.
+        session = prepare_campaign_run(
+            repo_root=repo_root,
+            authorization_path=authorization_path,
+            run_root=run_root,
+            campaign_root=campaign_root,
+            schedule=normalized_schedule,
+            candidate_budget=candidate_budget,
+            compute_limit_units=compute_limit_units,
+            candidate_limit=candidate_budget,
+            reservation_allowance_units=reservation_allowance_units,
+        )
+
+        # A committed terminal run is immutable: do not invoke the
+        # pilot implementation or its adapter on subsequent resumes.
+        if session.already_terminal:
+            usage = session.existing_usage
+            return {
+                "terminal_status": usage.terminal_status,
+                "campaign_already_terminal": True,
+                "existing_usage": usage,
+                "run_root": str(Path(run_root).resolve()),
+            }
+
+        try:
+            result = _run_pilot_impl(
+                repo_root,
+                authorization_path,
+                run_root,
+                resume=resume,
+                adapter_factory=adapter_factory,
+                watchdog_enabled=watchdog_enabled,
+                schedule=normalized_schedule,
+            )
+        except BaseException:
+            # Preserve the original exception while making a best-effort
+            # durable terminal accounting transition.
+            session.prepare_finalization("failed")
+            session.commit_finalization()
+            raise
+
+        terminal_status = result["terminal_status"]
+
+        evidence_manifest = None
+        if terminal_status == "completed":
+            evidence_manifest = _campaign_evidence_manifest(run_root)
+
+        session.prepare_finalization(
+            terminal_status,
+            evidence_manifest=evidence_manifest,
+        )
+        session.commit_finalization()
+
+        return result
+
+    finally:
+        if session is not None:
+            session.close()
