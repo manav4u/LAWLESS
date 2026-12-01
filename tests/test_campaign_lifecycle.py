@@ -346,3 +346,298 @@ def test_same_run_lock_survives_campaign_identity_change(
             )
     finally:
         first.close()
+
+
+import hashlib
+
+
+def _evidence_for(run_root, name="evidence.json", content=b'{"ok":true}'):
+    path = run_root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(content)
+
+    return {
+        "files": [{
+            "path": name,
+            "sha256": hashlib.sha256(content).hexdigest(),
+        }]
+    }
+
+
+def test_completed_finalization_commits_verified_evidence(
+    tmp_path, monkeypatch
+):
+    session = prepare(tmp_path, monkeypatch)
+
+    try:
+        run_root = tmp_path / "run-a"
+        manifest = _evidence_for(run_root)
+
+        session.prepare_finalization(
+            "completed",
+            evidence_manifest=manifest,
+            actual_units=100,
+        )
+
+        assert session.existing_usage is None
+
+        usage = session.commit_finalization()
+
+        assert usage.terminal_status == "completed"
+        assert usage.actual_units == 100
+        assert session.existing_usage == usage
+        assert session._finalization_descriptor["evidence_receipt"]
+    finally:
+        session.close()
+
+
+def test_completed_finalization_rejects_changed_evidence(
+    tmp_path, monkeypatch
+):
+    session = prepare(tmp_path, monkeypatch)
+
+    try:
+        run_root = tmp_path / "run-a"
+        manifest = _evidence_for(run_root)
+
+        session.prepare_finalization(
+            "completed",
+            evidence_manifest=manifest,
+            actual_units=100,
+        )
+
+        (run_root / "evidence.json").write_bytes(b'{"ok":false}')
+
+        with pytest.raises(
+            lifecycle.CampaignLifecycleError,
+            match="digest mismatch",
+        ):
+            session.commit_finalization()
+
+        assert session.existing_usage is None
+    finally:
+        session.close()
+
+
+def test_completed_finalization_rejects_missing_evidence(
+    tmp_path, monkeypatch
+):
+    session = prepare(tmp_path, monkeypatch)
+
+    try:
+        run_root = tmp_path / "run-a"
+        manifest = _evidence_for(run_root)
+
+        (run_root / "evidence.json").unlink()
+
+        with pytest.raises(lifecycle.CampaignLifecycleError):
+            session.prepare_finalization(
+                "completed",
+                evidence_manifest=manifest,
+                actual_units=100,
+            )
+
+        assert session.existing_usage is None
+    finally:
+        session.close()
+
+
+def test_interrupted_finalization_commits_usage_without_receipt(
+    tmp_path, monkeypatch
+):
+    session = prepare(tmp_path, monkeypatch)
+
+    try:
+        session.prepare_finalization(
+            "interrupted",
+            actual_units=50,
+        )
+
+        usage = session.commit_finalization()
+
+        assert usage.terminal_status == "interrupted"
+        assert usage.actual_units == 50
+        assert session._finalization_descriptor[
+            "evidence_receipt"
+        ] is None
+    finally:
+        session.close()
+
+
+def test_non_completed_finalization_rejects_production_evidence(
+    tmp_path, monkeypatch
+):
+    session = prepare(tmp_path, monkeypatch)
+
+    try:
+        manifest = _evidence_for(tmp_path / "run-a")
+
+        with pytest.raises(lifecycle.CampaignLifecycleError):
+            session.prepare_finalization(
+                "failed",
+                evidence_manifest=manifest,
+                actual_units=50,
+            )
+
+        assert session.existing_usage is None
+    finally:
+        session.close()
+
+
+def test_pending_finalization_rolls_forward_after_reopen(
+    tmp_path, monkeypatch
+):
+    first = prepare(tmp_path, monkeypatch)
+
+    run_root = tmp_path / "run-a"
+    manifest = _evidence_for(run_root)
+
+    first.prepare_finalization(
+        "completed",
+        evidence_manifest=manifest,
+        actual_units=100,
+    )
+
+    # Simulate process loss after durable preparation, before head swap.
+    first.close()
+
+    second = prepare(tmp_path, monkeypatch)
+
+    try:
+        second.prepare_finalization(
+            "completed",
+            evidence_manifest=manifest,
+            actual_units=999,
+        )
+
+        # Recovery must use the exact original prepared operation,
+        # not the newly supplied elapsed measurement.
+        usage = second.commit_finalization()
+
+        assert usage.terminal_status == "completed"
+        assert usage.actual_units == 100
+        assert second.existing_usage == usage
+    finally:
+        second.close()
+
+
+def test_pending_finalization_rejects_different_intent(
+    tmp_path, monkeypatch
+):
+    first = prepare(tmp_path, monkeypatch)
+
+    run_root = tmp_path / "run-a"
+    manifest = _evidence_for(run_root)
+
+    first.prepare_finalization(
+        "completed",
+        evidence_manifest=manifest,
+        actual_units=100,
+    )
+    first.close()
+
+    second = prepare(tmp_path, monkeypatch)
+
+    try:
+        with pytest.raises(CampaignIntegrityError):
+            second.prepare_finalization(
+                "interrupted",
+                actual_units=100,
+            )
+
+        assert second.existing_usage is None
+    finally:
+        second.close()
+
+
+def test_committed_finalization_recovers_without_reexecution(
+    tmp_path, monkeypatch
+):
+    first = prepare(tmp_path, monkeypatch)
+
+    run_root = tmp_path / "run-a"
+    manifest = _evidence_for(run_root)
+
+    first.prepare_finalization(
+        "completed",
+        evidence_manifest=manifest,
+        actual_units=100,
+    )
+
+    original_usage = first.commit_finalization()
+    first.close()
+
+    second = prepare(tmp_path, monkeypatch)
+
+    try:
+        assert second.already_terminal
+        assert second.existing_usage == original_usage
+        assert second._finalization_usage == original_usage
+
+        # The exact same intent is an idempotent retry.
+        result = second.prepare_finalization(
+            "completed",
+            evidence_manifest=manifest,
+            actual_units=999,
+        )
+
+        assert result == original_usage
+        assert second.commit_finalization() == original_usage
+    finally:
+        second.close()
+
+
+def test_committed_finalization_rejects_conflicting_intent(
+    tmp_path, monkeypatch
+):
+    first = prepare(tmp_path, monkeypatch)
+
+    run_root = tmp_path / "run-a"
+    manifest = _evidence_for(run_root)
+
+    first.prepare_finalization(
+        "completed",
+        evidence_manifest=manifest,
+        actual_units=100,
+    )
+    first.commit_finalization()
+    first.close()
+
+    second = prepare(tmp_path, monkeypatch)
+
+    try:
+        with pytest.raises(CampaignIntegrityError):
+            second.prepare_finalization(
+                "interrupted",
+                actual_units=100,
+            )
+    finally:
+        second.close()
+
+
+def test_finalization_manifest_path_traversal_fails_closed(
+    tmp_path, monkeypatch
+):
+    session = prepare(tmp_path, monkeypatch)
+
+    try:
+        outside = tmp_path / "outside.json"
+        outside.write_bytes(b"outside")
+
+        manifest = {
+            "files": [{
+                "path": "../outside.json",
+                "sha256": hashlib.sha256(
+                    b"outside"
+                ).hexdigest(),
+            }]
+        }
+
+        with pytest.raises(lifecycle.CampaignLifecycleError):
+            session.prepare_finalization(
+                "completed",
+                evidence_manifest=manifest,
+                actual_units=100,
+            )
+    finally:
+        session.close()
