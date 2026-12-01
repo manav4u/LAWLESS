@@ -1834,12 +1834,49 @@ def prepare_campaign_run(
                             "Committed campaign head is unavailable"
                         )
 
-                    baseline_payload = snapshot_reader(
-                        committed_record["ledger_sha256"]
-                    )
                     prepared_payload = snapshot_reader(
                         marker["snapshot_sha256"]
                     )
+                    if not isinstance(prepared_payload, dict):
+                        raise CampaignIntegrityError(
+                            "Pending finalization snapshot is malformed"
+                        )
+
+                    prepared_ledger = _ledger_from_dict(prepared_payload)
+
+                    # A crash may occur after the durable head replacement
+                    # but before pending-marker cleanup. In that state the
+                    # committed head already names the prepared ledger.
+                    head_already_prepared = (
+                        committed_record.get("version")
+                        == prepared_ledger.version
+                        and committed_record.get("ledger_sha256")
+                        == marker.get("snapshot_sha256")
+                        and _ledger_hash(prepared_ledger)
+                        == marker.get("snapshot_sha256")
+                    )
+
+                    if head_already_prepared:
+                        # Validate the prepared ledger against its actual
+                        # predecessor, not against itself as the current
+                        # committed head.
+                        predecessor_sha256 = prepared_ledger.previous_hash
+                        if (
+                            not isinstance(predecessor_sha256, str)
+                            or len(predecessor_sha256) != 64
+                        ):
+                            raise CampaignIntegrityError(
+                                "Committed finalization predecessor hash is malformed"
+                            )
+
+                        baseline_payload = snapshot_reader(
+                            predecessor_sha256
+                        )
+                    else:
+                        baseline_payload = snapshot_reader(
+                            committed_record["ledger_sha256"]
+                        )
+
                 except CampaignIntegrityError:
                     raise
                 except Exception as exc:
@@ -1968,24 +2005,60 @@ def prepare_campaign_run(
                         "Pending finalization record binding mismatch"
                     )
 
-                pending_recovery = {
-                    "operation_id": marker["operation_id"],
-                    "record": record,
-                    "ledger_payload": prepared_payload,
-                    "ledger": prepared_ledger,
-                    "descriptor": descriptor,
-                }
+                if head_already_prepared:
+                    # The anchor head is already the exact prepared
+                    # successor. Reopen through the normal accounting path:
+                    # it validates/reconciles the committed head and may
+                    # finish pending-marker cleanup. The session's
+                    # committed-finalization recovery then reconstructs
+                    # the original usage without trying to commit again.
+                    accounting = _initialize_or_reopen(
+                        ledger_path=campaign_dir / "ledger.json",
+                        anchor=anchor,
+                        campaign_id=identity["campaign_id"],
+                        manifest_sha256=manifest_sha256,
+                        schedule_sha256=schedule_sha256,
+                        compute_limit_units=compute_limit_units,
+                        candidate_limit=candidate_limit,
+                    )
 
-                accounting_factory = {
-                    "ledger_path": campaign_dir / "ledger.json",
-                    "anchor": anchor,
-                    "campaign_id": identity["campaign_id"],
-                    "manifest_sha256": manifest_sha256,
-                    "schedule_sha256": schedule_sha256,
-                    "compute_limit_units": compute_limit_units,
-                    "candidate_limit": candidate_limit,
-                    "baseline_ledger": baseline_ledger,
-                }
+                    committed_reservations = {
+                        item.reservation_id: item
+                        for item in accounting.ledger.reservations
+                    }
+                    committed_reservation = committed_reservations.get(
+                        run_identity["reservation_id"]
+                    )
+
+                    if committed_reservation != reservation:
+                        raise CampaignIntegrityError(
+                            "Committed finalization reservation differs from its predecessor"
+                        )
+
+                    accounting.validate()
+                    reservation = committed_reservation
+                    pending_recovery = None
+                    accounting_factory = None
+
+                else:
+                    pending_recovery = {
+                        "operation_id": marker["operation_id"],
+                        "record": record,
+                        "ledger_payload": prepared_payload,
+                        "ledger": prepared_ledger,
+                        "descriptor": descriptor,
+                    }
+
+                    accounting_factory = {
+                        "ledger_path": campaign_dir / "ledger.json",
+                        "anchor": anchor,
+                        "campaign_id": identity["campaign_id"],
+                        "manifest_sha256": manifest_sha256,
+                        "schedule_sha256": schedule_sha256,
+                        "compute_limit_units": compute_limit_units,
+                        "candidate_limit": candidate_limit,
+                        "baseline_ledger": baseline_ledger,
+                    }
 
         session = CampaignRunSession(
             accounting=accounting,
