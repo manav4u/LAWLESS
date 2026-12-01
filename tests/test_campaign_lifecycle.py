@@ -1,0 +1,348 @@
+
+from __future__ import annotations
+
+import multiprocessing
+import time
+
+import pytest
+
+from lawless.optimization import campaign_lifecycle as lifecycle
+from lawless.optimization.campaign_accounting import (
+    CampaignIntegrityError,
+)
+
+MANIFEST = "a" * 64
+SCHEDULE = "b" * 64
+
+RUN_SCHEDULE = {
+    "methods": ["GA"],
+    "search_seeds": [11],
+    "heldout_seeds": [101],
+    "generations": 1,
+    "population": 1,
+    "sigma": 0.1,
+    "seed": 7,
+}
+
+
+def authorized(*args, **kwargs):
+    return {
+        "decision": "authorized",
+        "authorized": True,
+        "failures": [],
+    }
+
+
+def prepare(tmp_path, monkeypatch, *, run_name="run-a", **overrides):
+    monkeypatch.setattr(
+        lifecycle,
+        "inspect_authorization",
+        authorized,
+    )
+    values = {
+        "repo_root": tmp_path,
+        "authorization_path": tmp_path / "authorization.json",
+        "run_root": tmp_path / run_name,
+        "campaign_root": tmp_path / "persistent-campaigns",
+        "schedule": RUN_SCHEDULE,
+        "candidate_budget": 1,
+        "compute_limit_units": 10_000_000,
+        "candidate_limit": 20,
+        "reservation_allowance_units": 1_000_000,
+    }
+    values.update(overrides)
+    return lifecycle.prepare_campaign_run(**values)
+
+
+def test_authorization_denial_creates_no_campaign_state(
+    tmp_path, monkeypatch
+):
+    def denied(*args, **kwargs):
+        return {
+            "decision": "denied",
+            "authorized": False,
+            "failures": [{"code": "denied", "detail": "not approved"}],
+        }
+
+    monkeypatch.setattr(lifecycle, "inspect_authorization", denied)
+
+    campaign_root = tmp_path / "persistent-campaigns"
+
+    with pytest.raises(lifecycle.CampaignAuthorizationError):
+        lifecycle.prepare_campaign_run(
+            repo_root=tmp_path,
+            authorization_path=tmp_path / "approval.json",
+            run_root=tmp_path / "run",
+            campaign_root=campaign_root,
+            schedule=RUN_SCHEDULE,
+            candidate_budget=1,
+            compute_limit_units=10_000_000,
+            candidate_limit=20,
+            reservation_allowance_units=1_000_000,
+        )
+
+    assert not campaign_root.exists()
+
+
+def test_campaign_identity_is_deterministic():
+    first = lifecycle.derive_campaign_identity(
+        manifest_sha256=MANIFEST,
+        schedule_sha256=SCHEDULE,
+        compute_limit_units=1000,
+        candidate_limit=20,
+    )
+    second = lifecycle.derive_campaign_identity(
+        manifest_sha256=MANIFEST,
+        schedule_sha256=SCHEDULE,
+        compute_limit_units=1000,
+        candidate_limit=20,
+    )
+    assert first == second
+
+    changed = lifecycle.derive_campaign_identity(
+        manifest_sha256=MANIFEST,
+        schedule_sha256=SCHEDULE,
+        compute_limit_units=1001,
+        candidate_limit=20,
+    )
+    assert changed["campaign_id"] != first["campaign_id"]
+
+
+def test_run_identity_is_bound_to_resolved_run_path(tmp_path):
+    first = lifecycle.derive_run_identity(
+        "campaign-x", tmp_path / "run-a"
+    )
+    same = lifecycle.derive_run_identity(
+        "campaign-x", tmp_path / "." / "run-a"
+    )
+    other = lifecycle.derive_run_identity(
+        "campaign-x", tmp_path / "run-b"
+    )
+
+    assert first == same
+    assert first["run_id"] != other["run_id"]
+    assert first["reservation_id"] != other["reservation_id"]
+
+
+def test_durable_genesis_and_reservation_are_created(
+    tmp_path, monkeypatch
+):
+    session = prepare(tmp_path, monkeypatch)
+    try:
+        assert session.reservation.allowance_units == 1_000_000
+        assert session.reservation.candidate_budget == 1
+        assert session.accounting.ledger.version == 1
+        assert session.accounting.ledger.cumulative_reserved_units == 1_000_000
+        assert session.accounting.ledger.cumulative_actual_units == 0
+    finally:
+        session.close()
+
+
+def test_resume_reuses_exact_reservation_without_double_charge(
+    tmp_path, monkeypatch
+):
+    first = prepare(tmp_path, monkeypatch)
+    first_id = first.reservation.reservation_id
+    first.close()
+
+    second = prepare(tmp_path, monkeypatch)
+    try:
+        assert second.reservation.reservation_id == first_id
+        assert len(second.accounting.ledger.reservations) == 1
+        assert second.accounting.ledger.cumulative_reserved_units == 1_000_000
+    finally:
+        second.close()
+
+
+def test_resume_rejects_changed_reservation_parameters(
+    tmp_path, monkeypatch
+):
+    first = prepare(tmp_path, monkeypatch)
+    first.close()
+
+    with pytest.raises(CampaignIntegrityError):
+        prepare(
+            tmp_path,
+            monkeypatch,
+            reservation_allowance_units=900_000,
+        )
+
+
+def test_terminal_usage_is_recorded_once_and_reservation_not_refunded(
+    tmp_path, monkeypatch
+):
+    session = prepare(tmp_path, monkeypatch)
+    try:
+        usage = session.finish("completed", actual_units=250_000)
+        repeated = session.finish("completed", actual_units=999_999)
+
+        assert repeated == usage
+        assert usage.actual_units == 250_000
+        assert usage.terminal_status == "completed"
+        assert usage.measurement_source == "explicit-unit-input"
+        assert session.accounting.ledger.cumulative_reserved_units == 1_000_000
+        assert session.accounting.ledger.cumulative_actual_units == 250_000
+        assert len(session.accounting.ledger.usages) == 1
+    finally:
+        session.close()
+
+
+@pytest.mark.parametrize(
+    "status",
+    ["completed", "interrupted", "timed_out", "failed"],
+)
+def test_all_terminal_statuses_are_supported(
+    tmp_path, monkeypatch, status
+):
+    session = prepare(tmp_path, monkeypatch)
+    try:
+        usage = session.finish(status, actual_units=0)
+        assert usage.terminal_status == status
+    finally:
+        session.close()
+
+
+def test_invalid_terminal_status_is_rejected(tmp_path, monkeypatch):
+    session = prepare(tmp_path, monkeypatch)
+    try:
+        with pytest.raises(ValueError):
+            session.finish("running", actual_units=1)
+        assert not session.already_terminal
+    finally:
+        session.close()
+
+
+def test_usage_over_allowance_fails_without_usage_or_refund(
+    tmp_path, monkeypatch
+):
+    session = prepare(tmp_path, monkeypatch)
+    try:
+        with pytest.raises(CampaignIntegrityError):
+            session.finish(
+                "failed",
+                actual_units=session.reservation.allowance_units + 1,
+            )
+
+        assert not session.already_terminal
+        assert session.accounting.ledger.cumulative_reserved_units == 1_000_000
+        assert session.accounting.ledger.cumulative_actual_units == 0
+    finally:
+        session.close()
+
+
+def test_terminal_resume_does_not_create_second_usage(
+    tmp_path, monkeypatch
+):
+    first = prepare(tmp_path, monkeypatch)
+    first.finish("interrupted", actual_units=100)
+    first.close()
+
+    second = prepare(tmp_path, monkeypatch)
+    try:
+        assert second.already_terminal
+        assert second.existing_usage.terminal_status == "interrupted"
+        assert len(second.accounting.ledger.usages) == 1
+    finally:
+        second.close()
+
+
+def test_same_run_concurrent_lock_is_rejected(
+    tmp_path, monkeypatch
+):
+    first = prepare(tmp_path, monkeypatch)
+    try:
+        with pytest.raises(lifecycle.CampaignRunLocked):
+            prepare(tmp_path, monkeypatch)
+    finally:
+        first.close()
+
+    # The lock is released on close and can be reacquired.
+    second = prepare(tmp_path, monkeypatch)
+    second.close()
+
+
+def test_campaign_storage_must_be_outside_run_root(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        lifecycle,
+        "inspect_authorization",
+        authorized,
+    )
+    run_root = tmp_path / "run"
+    campaign_root = run_root / "campaigns"
+
+    with pytest.raises(lifecycle.CampaignLifecycleError):
+        lifecycle.prepare_campaign_run(
+            repo_root=tmp_path,
+            authorization_path=tmp_path / "approval.json",
+            run_root=run_root,
+            campaign_root=campaign_root,
+            schedule=RUN_SCHEDULE,
+            candidate_budget=1,
+            compute_limit_units=10_000_000,
+            candidate_limit=20,
+            reservation_allowance_units=1_000_000,
+        )
+
+
+def test_elapsed_usage_uses_monotonic_clock(
+    tmp_path, monkeypatch
+):
+    session = prepare(tmp_path, monkeypatch)
+    try:
+        time.sleep(0.002)
+        units = session.elapsed_units()
+        assert isinstance(units, int)
+        assert units > 0
+    finally:
+        session.close()
+
+
+def test_closed_session_cannot_record_usage(
+    tmp_path, monkeypatch
+):
+    session = prepare(tmp_path, monkeypatch)
+    session.close()
+
+    with pytest.raises(lifecycle.CampaignLifecycleError):
+        session.finish("completed", actual_units=0)
+
+
+def test_reopen_reconciles_committed_anchor_after_local_ledger_loss(
+    tmp_path, monkeypatch
+):
+    first = prepare(tmp_path, monkeypatch)
+    ledger_path = first.accounting.path
+    first.finish("completed", actual_units=100)
+    first.close()
+
+    ledger_path.unlink()
+
+    second = prepare(tmp_path, monkeypatch)
+    try:
+        assert second.already_terminal
+        assert second.accounting.ledger.cumulative_reserved_units == 1_000_000
+        assert second.accounting.ledger.cumulative_actual_units == 100
+        assert ledger_path.exists()
+    finally:
+        second.close()
+
+
+def test_same_run_lock_survives_campaign_identity_change(
+    tmp_path, monkeypatch
+):
+    first = prepare(tmp_path, monkeypatch)
+    try:
+        changed_schedule = {
+            **RUN_SCHEDULE,
+            "sigma": 0.2,
+        }
+        with pytest.raises(lifecycle.CampaignRunLocked):
+            prepare(
+                tmp_path,
+                monkeypatch,
+                schedule=changed_schedule,
+            )
+    finally:
+        first.close()
