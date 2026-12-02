@@ -1,0 +1,220 @@
+import json
+
+import pytest
+import torch
+
+import lawless.optimization.comparison_orchestrator as orchestrator
+
+
+@pytest.fixture
+def authorized(monkeypatch):
+    monkeypatch.setattr(
+        orchestrator,
+        "inspect_authorization",
+        lambda **kwargs: {
+            "decision": "authorized",
+            "authorized": True,
+            "dry_run": True,
+            "experiment_launched": False,
+            "failures": [],
+        },
+    )
+
+
+@pytest.fixture
+def schedule():
+    return {
+        "methods": ["GA", "OpenAI-ES", "CMA-ES"],
+        "search_seeds": [11, 23],
+        "heldout_seeds": [101],
+        "generations": 2,
+        "population": 2,
+        "sigma": 0.1,
+        "seed": 7,
+    }
+
+
+def run(tmp_path, episode_runner, schedule, name="run", resume=False):
+    return orchestrator.run_comparison_experiment(
+        repo_root=tmp_path,
+        authorization_path=tmp_path / "authorization.json",
+        initial=torch.tensor([0.1, 0.2], dtype=torch.float32),
+        episode_runner=episode_runner,
+        output_dir=tmp_path / name,
+        schedule=schedule,
+        resume=resume,
+    )
+
+
+def fake_episode(vector, seed):
+    return {
+        "seed": seed,
+        "success": bool(float(vector.sum()) + seed % 3 > 0),
+        "steps": 2,
+    }
+
+
+def test_default_schedule_is_549_episodes():
+    manifest = orchestrator.schedule_manifest(
+        orchestrator.DEFAULT_SCHEDULE
+    )
+
+    assert manifest["candidate_budget"] == 60
+    assert manifest["total_candidate_evaluations"] == 180
+    assert manifest["episode_budget"] == 549
+
+
+def test_schedule_validation_rejects_invalid_openai_population():
+    with pytest.raises(ValueError, match="even population"):
+        orchestrator.normalize_schedule({
+            "methods": ["OpenAI-ES"],
+            "population": 3,
+        })
+
+
+def test_deterministic_schedule_and_replay(tmp_path, authorized, schedule):
+    first = run(tmp_path, fake_episode, schedule, "first")
+    second = run(tmp_path, fake_episode, schedule, "second")
+
+    assert first["schedule"] == second["schedule"]
+    assert first["receipts"] == second["receipts"]
+    assert first["summaries"] == second["summaries"]
+
+    for summary in first["summaries"]:
+        assert summary["status"] == "completed"
+        assert summary["generations_completed"] == 2
+        assert summary["heldout_score"] is not None
+
+    expected = 3 * (2 * 2 * 2 + 1)
+    assert len(first["receipts"]) == expected
+
+
+def test_interrupted_run_resume_matches_uninterrupted_run(
+    tmp_path, authorized, schedule
+):
+    interrupted = {"raised": False}
+
+    def interrupt_once(vector, seed):
+        if not interrupted["raised"]:
+            interrupted["raised"] = True
+            raise KeyboardInterrupt("simulated interruption")
+        return fake_episode(vector, seed)
+
+    with pytest.raises(KeyboardInterrupt, match="simulated interruption"):
+        run(
+            tmp_path,
+            interrupt_once,
+            schedule,
+            "resumed",
+        )
+
+    checkpoint = tmp_path / "resumed" / "checkpoint.json"
+    assert checkpoint.is_file()
+
+    resumed = run(
+        tmp_path,
+        fake_episode,
+        schedule,
+        "resumed",
+        resume=True,
+    )
+
+    uninterrupted = run(
+        tmp_path,
+        fake_episode,
+        schedule,
+        "uninterrupted",
+    )
+
+    assert resumed["receipts"] == uninterrupted["receipts"]
+    assert resumed["summaries"] == uninterrupted["summaries"]
+
+
+def test_partial_method_failure_does_not_block_other_methods(
+    tmp_path, authorized, schedule
+):
+    calls = {"count": 0}
+
+    def fail_first_method(vector, seed):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise RuntimeError("deliberate method failure")
+        return fake_episode(vector, seed)
+
+    result = run(
+        tmp_path,
+        fail_first_method,
+        schedule,
+    )
+
+    statuses = {
+        item["method"]: item["status"]
+        for item in result["summaries"]
+    }
+
+    assert statuses["GA"] == "failed"
+    assert statuses["OpenAI-ES"] == "completed"
+    assert statuses["CMA-ES"] == "completed"
+
+    ga = next(
+        item for item in result["summaries"]
+        if item["method"] == "GA"
+    )
+    assert "deliberate method failure" in ga["error"]
+
+    assert any(
+        item["method"] == "OpenAI-ES"
+        for item in result["receipts"]
+    )
+    assert any(
+        item["method"] == "CMA-ES"
+        for item in result["receipts"]
+    )
+
+
+def test_evidence_integrity_detects_modified_artifact(
+    tmp_path, authorized, schedule
+):
+    output = tmp_path / "run"
+
+    run(
+        tmp_path,
+        fake_episode,
+        schedule,
+    )
+
+    report = orchestrator.verify_comparison_evidence(output)
+
+    assert report["valid"] is True
+    assert report["files_verified"] == 3
+
+    metrics = output / "metrics.json"
+    metrics.write_text(
+        metrics.read_text(encoding="utf-8") + "\n",
+        encoding="utf-8",
+    )
+
+    report = orchestrator.verify_comparison_evidence(output)
+
+    assert report["valid"] is False
+    assert report["failures"]
+
+
+def test_evidence_integrity_rejects_path_traversal(
+    tmp_path, authorized, schedule
+):
+    output = tmp_path / "run"
+    run(tmp_path, fake_episode, schedule)
+
+    manifest_path = output / "evidence_manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"][0]["path"] = "../outside.json"
+    manifest_path.write_text(
+        json.dumps(manifest),
+        encoding="utf-8",
+    )
+
+    report = orchestrator.verify_comparison_evidence(output)
+
+    assert report["valid"] is False
+    assert report["failures"]
