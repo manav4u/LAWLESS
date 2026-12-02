@@ -1,29 +1,19 @@
-#!/usr/bin/env python3
-"""
-LAWLESS C19 — Google Colab free-compute driver.
-
-Paste this entire file into one Colab cell.
-Checkpoints, evidence, reports and progress persist in Google Drive.
-"""
-
-# Change only when intentionally running against another verified commit.
-COMMIT = "a53e613"
-BRANCH = "experiments/c9-recovery"
-
-DRIVE_ROOT = "/content/drive/MyDrive/Lawless-C19"
-REPO_ROOT = "/content/lawless-c19"
-MAX_STEPS = 2400
-
-import os
+from pathlib import Path
 import subprocess
 import sys
-import time
-from pathlib import Path
+
+REPO_URL = "https://github.com/manav4u/LAWLESS.git"
+BRANCH = "experiments/c9-recovery"
+
+DRIVE_ROOT = Path("/content/drive/MyDrive/Lawless-C19")
+REPO_ROOT = Path("/content/lawless-c19")
+
+MAX_STEPS = 2400
 
 
-def command(args, cwd=None):
-    print("+", " ".join(map(str, args)), flush=True)
-    subprocess.run(args, cwd=cwd, check=True)
+def run(command, *, cwd=None):
+    print("+", " ".join(str(part) for part in command), flush=True)
+    subprocess.run(command, cwd=cwd, check=True)
 
 
 def main():
@@ -31,104 +21,103 @@ def main():
         from google.colab import drive
     except ImportError as exc:
         raise RuntimeError(
-            "This driver requires Google Colab."
+            "This driver must be run inside Google Colab."
         ) from exc
 
     drive.mount("/content/drive")
 
-    drive_root = Path(DRIVE_ROOT)
-    drive_root.mkdir(parents=True, exist_ok=True)
+    DRIVE_ROOT.mkdir(parents=True, exist_ok=True)
 
-    repo = Path(REPO_ROOT)
+    if REPO_ROOT.exists():
+        if not (REPO_ROOT / ".git").is_dir():
+            raise RuntimeError(
+                f"{REPO_ROOT} exists but is not a Git checkout. "
+                "Remove or rename it before rerunning."
+            )
 
-    if not repo.exists():
-        command([
-            "git", "clone",
-            "--branch", BRANCH,
+        origin = subprocess.check_output(
+            ["git", "remote", "get-url", "origin"],
+            cwd=REPO_ROOT,
+            text=True,
+        ).strip()
+
+        if origin.rstrip("/").lower() != REPO_URL.rstrip("/").lower():
+            raise RuntimeError(
+                f"Existing checkout has unexpected origin: {origin}"
+            )
+
+        run(["git", "fetch", "origin", BRANCH], cwd=REPO_ROOT)
+    else:
+        run([
+            "git",
+            "clone",
+            "--branch",
+            BRANCH,
             "--single-branch",
-            "https://github.com/SurajChimkandi/lawless.git",
-            str(repo),
+            REPO_URL,
+            str(REPO_ROOT),
         ])
 
-    command(["git", "fetch", "origin", BRANCH], cwd=repo)
-    command(["git", "checkout", COMMIT], cwd=repo)
-
-    actual = subprocess.check_output(
-        ["git", "rev-parse", "HEAD"],
-        cwd=repo,
+    # Resolve the branch head once, then pin this run to that exact commit.
+    resolved_commit = subprocess.check_output(
+        ["git", "rev-parse", f"origin/{BRANCH}"],
+        cwd=REPO_ROOT,
         text=True,
     ).strip()
 
-    if not actual.startswith(COMMIT):
+    if not resolved_commit or len(resolved_commit) != 40:
         raise RuntimeError(
-            f"Commit mismatch: expected {COMMIT}, got {actual}"
+            f"Could not resolve a full Git commit for origin/{BRANCH}."
         )
 
-    print(f"Verified checkout: {actual}", flush=True)
+    run(["git", "checkout", "--detach", resolved_commit], cwd=REPO_ROOT)
 
-    # CPU is always supported. CUDA is optional and never required.
-    command([
-        sys.executable, "-m", "pip", "install", "-e", "."
-    ], cwd=repo)
+    checked_out_commit = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"],
+        cwd=REPO_ROOT,
+        text=True,
+    ).strip()
 
-    sys.path.insert(0, str(repo))
+    if checked_out_commit != resolved_commit:
+        raise RuntimeError(
+            "Checkout verification failed: HEAD does not match "
+            "the resolved branch commit."
+        )
 
-    import torch
+    required_file = (
+        REPO_ROOT / "lawless" / "optimization" / "full_run.py"
+    )
+    if not required_file.is_file():
+        raise RuntimeError(
+            f"Resolved commit {checked_out_commit} does not contain "
+            f"{required_file.relative_to(REPO_ROOT)}. "
+            "Refusing to start the run."
+        )
+
+    print(f"Repository: {REPO_URL}", flush=True)
+    print(f"Branch: {BRANCH}", flush=True)
+    print(f"Resolved commit: {checked_out_commit}", flush=True)
+    print(f"Verified file: {required_file}", flush=True)
+
+    run([sys.executable, "-m", "pip", "install", "-e", str(REPO_ROOT)])
+
+    # Import only after installing the exact checked-out repository.
+    sys.path.insert(0, str(REPO_ROOT))
+
     from lawless.optimization.full_run import run_all_stages
 
+    print(f"Drive run directory: {DRIVE_ROOT}", flush=True)
     print(
-        f"PyTorch {torch.__version__}; "
-        f"CUDA available={torch.cuda.is_available()}",
+        "Starting/resuming C19 stages. Existing Drive checkpoints "
+        "will be reused.",
         flush=True,
     )
 
-    if torch.cuda.is_available():
-        print(
-            "CUDA detected; the real PilotAdapter remains CPU-compatible.",
-            flush=True,
-        )
-
-    print(f"Persistent run directory: {drive_root}", flush=True)
-    print("Starting staged execution.", flush=True)
-    print("No release, tag, or paid compute will be initiated.", flush=True)
-
-    started = time.monotonic()
-
-    try:
-        outcomes = run_all_stages(
-            repo,
-            drive_root,
-            max_steps=MAX_STEPS,
-        )
-    except KeyboardInterrupt:
-        print(
-            "Interrupted. The latest atomic checkpoint remains in Drive. "
-            "Rerun this cell to resume.",
-            flush=True,
-        )
-        raise
-    except Exception as exc:
-        print(
-            f"Execution stopped safely: {type(exc).__name__}: {exc}",
-            flush=True,
-        )
-        raise
-
-    elapsed = time.monotonic() - started
-
-    print("\n===== C19 FINAL RESULTS =====", flush=True)
-
-    for outcome in outcomes:
-        print(
-            f"{outcome['stage']}: "
-            f"{outcome['episodes']} episodes; "
-            f"{outcome['elapsed_seconds']:.1f}s; "
-            f"verified={outcome['valid']}",
-            flush=True,
-        )
-
-    print(f"Total session time: {elapsed:.1f}s", flush=True)
-    print(f"Persistent artifacts: {drive_root}", flush=True)
+    run_all_stages(
+        repo_root=REPO_ROOT,
+        drive_root=DRIVE_ROOT,
+        max_steps=MAX_STEPS,
+    )
 
 
 if __name__ == "__main__":
