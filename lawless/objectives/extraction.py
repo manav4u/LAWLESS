@@ -1,3 +1,4 @@
+
 """Extraction detection and successful episode termination."""
 
 from __future__ import annotations
@@ -39,7 +40,7 @@ class ExtractionApplicationResult:
 
 
 def _validate_elapsed_time(elapsed_time_s: float | int) -> float:
-    """Validate explicit time without converting it to physics tensor dtype."""
+    """Validate explicit time without converting to physics tensor dtype."""
 
     if isinstance(elapsed_time_s, bool) or not isinstance(
         elapsed_time_s, (int, float)
@@ -220,10 +221,10 @@ def detect_extraction(
     success = eligible & within_radius & within_time
 
     return ExtractionDetectionResult(
-        eligible=eligible.clone(),
-        within_radius=within_radius.clone(),
+        eligible=eligible,
+        within_radius=within_radius,
         within_time=within_time,
-        success=success.clone(),
+        success=success,
         generated_world=episode_state.generated_world,
         elapsed_time_s=elapsed,
     )
