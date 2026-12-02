@@ -1,8 +1,10 @@
 from pathlib import Path
 import base64
+import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from datetime import datetime, timezone
@@ -19,6 +21,15 @@ PERSIST_REPO = Path("/content/lawless-c19-persistence")
 MAX_STEPS = 2400
 PERSIST_INTERVAL_SECONDS = 15 * 60
 MONITOR_INTERVAL_SECONDS = 30
+
+DRIVE_MOUNT_POINT = Path("/content/drive")
+DRIVE_CHECKPOINT_ROOT = Path(
+    "/content/drive/MyDrive/LAWLESS/c19-checkpoints"
+)
+
+# Set this to a local directory to exercise Drive mirror/restore behavior
+# without mounting Google Drive. It is intended for local testing only.
+DRIVE_MIRROR_TEST_ENV = "LAWLESS_DRIVE_MIRROR_TEST_ROOT"
 
 
 def run(command, *, cwd=None, check=True, capture=False):
@@ -59,7 +70,7 @@ def get_optional_github_token():
     except Exception as exc:
         print(
             "GITHUB_TOKEN unavailable; remote pushes will be skipped. "
-            f"Local checkpoints remain enabled "
+            "Local checkpoints remain enabled "
             f"({type(exc).__name__}).",
             flush=True,
         )
@@ -75,6 +86,366 @@ def make_auth_header(token):
     ).decode("ascii")
 
     return f"AUTHORIZATION: basic {encoded}"
+
+
+class DriveCheckpointMirror:
+    """
+    Durable mirror for the run's atomic JSON checkpoints.
+
+    The local RUN_ROOT remains the source of truth while a run is active.
+    Each successfully written local checkpoint is copied synchronously to
+    the mirror using a temporary file followed by os.replace().
+
+    At startup:
+      - valid local checkpoints take precedence;
+      - if there are no local checkpoint files, valid Drive checkpoints
+        are restored into RUN_ROOT;
+      - restored files are validated again from their local destinations.
+
+    If Drive cannot be mounted or written, the run continues with the
+    existing local and Git persistence mechanisms.
+    """
+
+    def __init__(self, run_root, mirror_root, *, enabled):
+        self.run_root = Path(run_root)
+        self.mirror_root = Path(mirror_root)
+        self.enabled = bool(enabled)
+        self.lock = threading.RLock()
+
+    @classmethod
+    def connect(cls, run_root):
+        """
+        Mount Drive in Colab, or use a local simulated Drive directory.
+
+        The local test override intentionally bypasses Google Colab imports.
+        """
+        test_root = os.environ.get(DRIVE_MIRROR_TEST_ENV)
+
+        if test_root:
+            mirror_root = Path(test_root).expanduser().resolve()
+            mirror_root.mkdir(parents=True, exist_ok=True)
+            print(
+                "Drive mirror TEST MODE enabled: "
+                f"{mirror_root}",
+                flush=True,
+            )
+            return cls(
+                run_root,
+                mirror_root,
+                enabled=True,
+            )
+
+        try:
+            from google.colab import drive
+
+            DRIVE_MOUNT_POINT.mkdir(parents=True, exist_ok=True)
+            drive.mount(str(DRIVE_MOUNT_POINT), force_remount=False)
+
+            if not (DRIVE_MOUNT_POINT / "MyDrive").is_dir():
+                raise RuntimeError(
+                    "Drive mount returned, but MyDrive is unavailable."
+                )
+
+            DRIVE_CHECKPOINT_ROOT.mkdir(
+                parents=True,
+                exist_ok=True,
+            )
+
+            print(
+                "Google Drive checkpoint mirror enabled: "
+                f"{DRIVE_CHECKPOINT_ROOT}",
+                flush=True,
+            )
+            return cls(
+                run_root,
+                DRIVE_CHECKPOINT_ROOT,
+                enabled=True,
+            )
+
+        except Exception as exc:
+            print(
+                "WARNING: Google Drive is unavailable; continuing "
+                "with local checkpoints and optional Git persistence only. "
+                f"Reason: {type(exc).__name__}: {exc}",
+                flush=True,
+            )
+            return cls(
+                run_root,
+                DRIVE_CHECKPOINT_ROOT,
+                enabled=False,
+            )
+
+    @staticmethod
+    def _checkpoint_reader():
+        from lawless.optimization.pilot_recovery import read_checkpoint
+
+        return read_checkpoint
+
+    def _local_checkpoint_paths(self):
+        if not self.run_root.is_dir():
+            return []
+
+        return sorted(
+            path
+            for path in self.run_root.rglob("checkpoint.json")
+            if path.is_file()
+            and "evidence" in path.parts
+            and not path.name.endswith(".tmp")
+        )
+
+    def _mirror_checkpoint_paths(self):
+        if not self.mirror_root.is_dir():
+            return []
+
+        return sorted(
+            path
+            for path in self.mirror_root.rglob("checkpoint.json")
+            if path.is_file()
+            and "evidence" in path.parts
+            and not path.name.endswith(".tmp")
+        )
+
+    def validate_local_checkpoints(self):
+        """
+        Validate every local stage checkpoint.
+
+        A present but corrupt local checkpoint is treated as an error,
+        rather than silently overwritten by an older mirror copy.
+        """
+        if not self.enabled:
+            return []
+
+        read_checkpoint = self._checkpoint_reader()
+        paths = self._local_checkpoint_paths()
+
+        for path in paths:
+            read_checkpoint(path)
+
+        if paths:
+            print(
+                f"Validated {len(paths)} local checkpoint(s). "
+                "Local checkpoints take precedence over Drive.",
+                flush=True,
+            )
+
+        return paths
+
+    def _atomic_copy(self, source, destination):
+        source = Path(source)
+        destination = Path(destination)
+
+        destination.parent.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+
+        fd, temporary_name = tempfile.mkstemp(
+            prefix=f".{destination.name}.",
+            suffix=".tmp",
+            dir=str(destination.parent),
+        )
+        os.close(fd)
+        temporary = Path(temporary_name)
+
+        try:
+            shutil.copy2(source, temporary)
+            os.replace(temporary, destination)
+        except BaseException:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                pass
+            raise
+
+    def sync_file(self, source):
+        """
+        Synchronously mirror one file after its local writer has completed.
+        """
+        if not self.enabled:
+            return False
+
+        source = Path(source)
+
+        try:
+            relative = source.resolve().relative_to(
+                self.run_root.resolve()
+            )
+        except ValueError as exc:
+            raise ValueError(
+                f"Refusing to mirror a file outside RUN_ROOT: {source}"
+            ) from exc
+
+        destination = self.mirror_root / relative
+
+        with self.lock:
+            self._atomic_copy(source, destination)
+
+            # The checkout marker pins the source tree used to produce the
+            # checkpoint. Keep it beside the mirrored run state.
+            marker = self.run_root / ".checkout_commit"
+            if marker.is_file() and source != marker:
+                self._atomic_copy(
+                    marker,
+                    self.mirror_root / ".checkout_commit",
+                )
+
+        print(
+            f"[Drive checkpoint] mirrored {relative}",
+            flush=True,
+        )
+        return True
+
+    def sync_tree(self, *, reason):
+        """
+        Mirror all run files at stage/final boundaries.
+
+        Per-episode checkpoint durability is handled by sync_file().
+        This broader sync preserves reports, receipts, stage markers,
+        and other run artifacts.
+        """
+        if not self.enabled:
+            return False
+
+        if not self.run_root.is_dir():
+            return False
+
+        copied = 0
+
+        with self.lock:
+            for source in self.run_root.rglob("*"):
+                if not source.is_file():
+                    continue
+
+                relative = source.relative_to(self.run_root)
+
+                if (
+                    "__pycache__" in relative.parts
+                    or ".pytest_cache" in relative.parts
+                    or source.suffix == ".pyc"
+                    or source.name.endswith(".tmp")
+                ):
+                    continue
+
+                destination = self.mirror_root / relative
+                self._atomic_copy(source, destination)
+                copied += 1
+
+        print(
+            f"[Drive checkpoint] tree sync complete: "
+            f"reason={reason}, files={copied}",
+            flush=True,
+        )
+        return True
+
+    def restore_if_local_empty(self):
+        """
+        Restore a Drive snapshot only when RUN_ROOT has no checkpoint files.
+
+        Every mirrored checkpoint is validated before it is copied. Every
+        restored local checkpoint is validated again after the copy.
+        Existing local files are never overwritten.
+        """
+        if not self.enabled:
+            print(
+                "Drive restore skipped: mirror is disabled.",
+                flush=True,
+            )
+            return 0
+
+        read_checkpoint = self._checkpoint_reader()
+
+        local_checkpoints = self._local_checkpoint_paths()
+        if local_checkpoints:
+            for path in local_checkpoints:
+                read_checkpoint(path)
+
+            print(
+                "Drive restore skipped: local checkpoint(s) already exist "
+                "and passed integrity validation.",
+                flush=True,
+            )
+            return 0
+
+        mirror_checkpoints = self._mirror_checkpoint_paths()
+        if not mirror_checkpoints:
+            print(
+                "No Drive checkpoint found; startup will use the existing "
+                "Git/local recovery path.",
+                flush=True,
+            )
+            return 0
+
+        valid_mirror_checkpoints = []
+        for checkpoint in mirror_checkpoints:
+            try:
+                read_checkpoint(checkpoint)
+                valid_mirror_checkpoints.append(checkpoint)
+            except Exception as exc:
+                print(
+                    "WARNING: ignoring invalid mirrored checkpoint "
+                    f"{checkpoint}: {type(exc).__name__}: {exc}",
+                    flush=True,
+                )
+
+        if not valid_mirror_checkpoints:
+            print(
+                "WARNING: no valid Drive checkpoints were found; "
+                "falling back to the existing Git/local recovery path.",
+                flush=True,
+            )
+            return 0
+
+        self.run_root.mkdir(parents=True, exist_ok=True)
+        restored = 0
+
+        # Restore only files that are absent locally. In particular, never
+        # overwrite a local file if another recovery mechanism has already
+        # populated it.
+        for source in self.mirror_root.rglob("*"):
+            if not source.is_file():
+                continue
+
+            relative = source.relative_to(self.mirror_root)
+
+            if (
+                "__pycache__" in relative.parts
+                or ".pytest_cache" in relative.parts
+                or source.suffix == ".pyc"
+                or source.name.endswith(".tmp")
+            ):
+                continue
+
+            if (
+                source.name == "checkpoint.json"
+                and "evidence" in source.parts
+                and source not in valid_mirror_checkpoints
+            ):
+                continue
+
+            destination = self.run_root / relative
+            if destination.exists():
+                continue
+
+            self._atomic_copy(source, destination)
+            restored += 1
+
+        # Validate the local restored copies, not just the Drive originals.
+        restored_checkpoints = self._local_checkpoint_paths()
+        if not restored_checkpoints:
+            raise RuntimeError(
+                "Drive restore copied files but no local checkpoint "
+                "was restored."
+            )
+
+        for checkpoint in restored_checkpoints:
+            read_checkpoint(checkpoint)
+
+        print(
+            f"Drive restore complete: restored {restored} file(s), "
+            f"validated {len(restored_checkpoints)} checkpoint(s).",
+            flush=True,
+        )
+        return restored
 
 
 class GitPersistence:
@@ -129,7 +500,6 @@ class GitPersistence:
             ).rstrip("/").lower()
 
             expected_origin = REPO_URL.rstrip("/").lower()
-
             if existing_origin != expected_origin:
                 raise RuntimeError(
                     "Persistence checkout has an unexpected origin: "
@@ -173,7 +543,6 @@ class GitPersistence:
                 ["git", "checkout", PERSIST_BRANCH],
                 cwd=PERSIST_REPO,
             )
-
             print(
                 f"Using existing local persistence branch: "
                 f"{PERSIST_BRANCH}",
@@ -200,7 +569,6 @@ class GitPersistence:
                 ],
                 cwd=PERSIST_REPO,
             )
-
             print(
                 f"Restored persistence branch from origin/{PERSIST_BRANCH}.",
                 flush=True,
@@ -212,7 +580,6 @@ class GitPersistence:
                 ["git", "checkout", "--orphan", PERSIST_BRANCH],
                 cwd=PERSIST_REPO,
             )
-
             print(
                 f"Created new orphan persistence branch: {PERSIST_BRANCH}",
                 flush=True,
@@ -400,6 +767,44 @@ class GitPersistence:
                 )
 
 
+def install_drive_checkpoint_hook(mirror):
+    """
+    Wrap the exact writer alias used by comparison_orchestrator.
+
+    The original atomic local write always happens first. A Drive mirror
+    failure is logged and does not turn a successful local checkpoint
+    into a failed experiment episode.
+    """
+    from lawless.optimization import comparison_orchestrator
+
+    original_writer = comparison_orchestrator.atomic_write_checkpoint
+
+    def durable_atomic_write_checkpoint(path, payload):
+        result = original_writer(path, payload)
+
+        try:
+            mirror.sync_file(Path(path))
+        except Exception as exc:
+            print(
+                "WARNING: local checkpoint succeeded, but Drive mirror "
+                f"failed: {type(exc).__name__}: {exc}. "
+                "The local checkpoint remains valid.",
+                flush=True,
+            )
+
+        return result
+
+    comparison_orchestrator.atomic_write_checkpoint = (
+        durable_atomic_write_checkpoint
+    )
+
+    print(
+        "Drive checkpoint hook installed on "
+        "comparison_orchestrator.atomic_write_checkpoint.",
+        flush=True,
+    )
+
+
 def pin_repository_to_run_commit():
     marker = RUN_ROOT / ".checkout_commit"
 
@@ -531,11 +936,20 @@ def main():
         from google.colab import userdata  # noqa: F401
     except ImportError as exc:
         raise RuntimeError(
-            "This driver must be run inside Google Colab."
+            "This driver must be run inside Google Colab. "
+            "Use the local test procedure for simulated Drive testing."
         ) from exc
 
-    # No Google Drive mount or Google Photos permission is requested.
     RUN_ROOT.mkdir(parents=True, exist_ok=True)
+
+    # Drive is an additional durable mirror. If mounting fails or is
+    # declined, the existing local/Git recovery path remains available.
+    drive_mirror = DriveCheckpointMirror.connect(RUN_ROOT)
+
+    # Restore Drive state before Git's restore_missing_files() runs.
+    # Git restoration only fills missing files, so it cannot overwrite
+    # the Drive-restored checkpoint.
+    drive_mirror.restore_if_local_empty()
 
     token = get_optional_github_token()
     persistence = GitPersistence(token)
@@ -562,6 +976,7 @@ def main():
             ["git", "fetch", "origin", BRANCH],
             cwd=REPO_ROOT,
         )
+
     else:
         run(
             [
@@ -577,6 +992,12 @@ def main():
 
     persistence.initialize()
     persistence.restore_missing_files()
+
+    # Validate the final local state after both Drive and Git recovery.
+    # A corrupt local checkpoint is a hard stop rather than an invitation
+    # to silently start over or overwrite it with a stale mirror.
+    if drive_mirror.enabled:
+        drive_mirror.validate_local_checkpoints()
 
     resolved_commit = pin_repository_to_run_commit()
 
@@ -609,6 +1030,10 @@ def main():
         f"Remote persistence enabled: {bool(token)}",
         flush=True,
     )
+    print(
+        f"Drive checkpoint mirror enabled: {drive_mirror.enabled}",
+        flush=True,
+    )
 
     run(
         [
@@ -625,6 +1050,8 @@ def main():
 
     from lawless.optimization.full_run import run_all_stages
 
+    # Install the writer wrapper only after the project is importable.
+    install_drive_checkpoint_hook(drive_mirror)
     install_episode_throughput_reporter()
 
     stop_event = threading.Event()
@@ -657,6 +1084,18 @@ def main():
     finally:
         stop_event.set()
         monitor_thread.join(timeout=10)
+
+        # Preserve the full run artifacts on Drive, not just checkpoints.
+        try:
+            drive_mirror.sync_tree(reason="final")
+        except Exception as exc:
+            print(
+                "WARNING: final Drive tree sync failed: "
+                f"{type(exc).__name__}: {exc}.",
+                flush=True,
+            )
+
+        # Existing Git persistence behavior remains in place.
         persistence.sync(reason="final")
 
 
