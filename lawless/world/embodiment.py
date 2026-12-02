@@ -1,3 +1,4 @@
+
 """Per-agent embodiment and lifecycle state.
 
 This module deliberately composes the frozen P0 AgentState rather than
@@ -60,8 +61,6 @@ def _validate_agent_state(
     if not isinstance(state, AgentState):
         raise TypeError(f"{name} must be an AgentState")
 
-    # Check tensor-ness before validate_shapes(), so malformed fields fail
-    # here with a useful error rather than an incidental attribute error.
     for field in _CONTINUOUS_PHYSICS_FIELDS + ("alive",):
         _require_tensor(f"{name}.{field}", getattr(state, field))
 
@@ -114,6 +113,31 @@ def _validate_mask(name: str, mask: Tensor, reference: AgentState) -> None:
         raise ValueError(f"{name} must be on {reference.position.device}")
 
 
+def _validate_measurement(
+    name: str,
+    value: Tensor,
+    reference: AgentState,
+    *,
+    bounded_actions: bool = False,
+) -> None:
+    _require_tensor(name, value)
+    expected = reference.batch_shape + (2,)
+    if value.shape != expected:
+        raise ValueError(
+            f"{name} must have shape {expected}, got {tuple(value.shape)}"
+        )
+    if value.dtype != reference.position.dtype:
+        raise TypeError(f"{name} must have dtype {reference.position.dtype}")
+    if value.device != reference.position.device:
+        raise ValueError(f"{name} must be on {reference.position.device}")
+    if not bool(torch.isfinite(value).all().item()):
+        raise ValueError(f"{name} must contain only finite values")
+    if bounded_actions and bool(
+        ((value < -1.0) | (value > 1.0)).any().item()
+    ):
+        raise ValueError("previous_actions must be in [-1, 1]")
+
+
 def _validate_physics_compatibility(
     current: AgentState,
     replacement: AgentState,
@@ -126,13 +150,7 @@ def _validate_physics_compatibility(
             "replacement physics batch_shape must match the current state"
         )
 
-    for name in (
-        "position",
-        "velocity",
-        "angle",
-        "angular_velocity",
-        "energy",
-    ):
+    for name in _CONTINUOUS_PHYSICS_FIELDS:
         old = getattr(current, name)
         new = getattr(replacement, name)
         if new.device != old.device:
@@ -154,13 +172,7 @@ def _ensure_frozen_dead_agents(
     """Reject changes to physical values belonging to already-dead agents."""
     dead = ~current.alive
 
-    for name in (
-        "position",
-        "velocity",
-        "angle",
-        "angular_velocity",
-        "energy",
-    ):
+    for name in _CONTINUOUS_PHYSICS_FIELDS:
         old = getattr(current, name)
         new = getattr(replacement, name)
         expanded_dead = dead.expand_as(old)
@@ -192,33 +204,16 @@ class AgentEmbodimentState:
     failed: Tensor
 
     def __post_init__(self) -> None:
+        if not isinstance(self.physics, AgentState):
+            raise TypeError("physics must be an AgentState")
         _validate_agent_state(self.physics)
+
         reference = self.physics
         batch_shape = reference.batch_shape
         vector_shape = batch_shape + (2,)
         mask_shape = batch_shape + (1,)
         floating_dtype = reference.position.dtype
         device = reference.position.device
-
-        for name in (
-            "position",
-            "velocity",
-            "angle",
-            "angular_velocity",
-            "energy",
-        ):
-            value = getattr(reference, name)
-            if value.device != device:
-                raise ValueError(f"physics.{name} must be on {device}")
-            if value.dtype != floating_dtype:
-                raise TypeError(
-                    f"physics.{name} must have dtype {floating_dtype}"
-                )
-
-        if reference.alive.dtype != torch.bool:
-            raise TypeError("physics.alive must have dtype torch.bool")
-        if reference.alive.device != device:
-            raise ValueError(f"physics.alive must be on {device}")
 
         for name in ("previous_actions", "measured_acceleration"):
             value = getattr(self, name)
@@ -251,8 +246,7 @@ class AgentEmbodimentState:
         if _has_any(terminal & reference.alive):
             raise ValueError("extracted or failed agents must not be alive")
 
-        # Take independent ownership of all input storage. AgentState.clone()
-        # is the P0-supported cloning operation.
+        # The public constructor owns independent storage for every input.
         object.__setattr__(self, "physics", reference.clone())
         object.__setattr__(self, "previous_actions", self.previous_actions.clone())
         object.__setattr__(
@@ -260,6 +254,32 @@ class AgentEmbodimentState:
         )
         object.__setattr__(self, "extracted", self.extracted.clone())
         object.__setattr__(self, "failed", self.failed.clone())
+
+    @classmethod
+    def _from_trusted_parts(
+        cls,
+        physics: AgentState,
+        previous_actions: Tensor,
+        measured_acceleration: Tensor,
+        extracted: Tensor,
+        failed: Tensor,
+    ) -> "AgentEmbodimentState":
+        """Build from already-validated components, taking independent ownership.
+
+        This private path is for transitions in this module. It avoids
+        repeating full dataclass validation after the transition has
+        validated its changed inputs and constructed invariant-preserving
+        lifecycle fields.
+        """
+        instance = object.__new__(cls)
+        object.__setattr__(instance, "physics", physics.clone())
+        object.__setattr__(instance, "previous_actions", previous_actions.clone())
+        object.__setattr__(
+            instance, "measured_acceleration", measured_acceleration.clone()
+        )
+        object.__setattr__(instance, "extracted", extracted.clone())
+        object.__setattr__(instance, "failed", failed.clone())
+        return instance
 
     @classmethod
     def initialize(cls, physics: AgentState) -> "AgentEmbodimentState":
@@ -273,20 +293,12 @@ class AgentEmbodimentState:
         device = physics.position.device
         dtype = physics.position.dtype
 
-        return cls(
-            physics=physics,
-            previous_actions=torch.zeros(
-                batch_shape + (2,), device=device, dtype=dtype
-            ),
-            measured_acceleration=torch.zeros(
-                batch_shape + (2,), device=device, dtype=dtype
-            ),
-            extracted=torch.zeros(
-                batch_shape + (1,), device=device, dtype=torch.bool
-            ),
-            failed=torch.zeros(
-                batch_shape + (1,), device=device, dtype=torch.bool
-            ),
+        return cls._from_trusted_parts(
+            physics,
+            torch.zeros(batch_shape + (2,), device=device, dtype=dtype),
+            torch.zeros(batch_shape + (2,), device=device, dtype=dtype),
+            torch.zeros(batch_shape + (1,), device=device, dtype=torch.bool),
+            torch.zeros(batch_shape + (1,), device=device, dtype=torch.bool),
         )
 
     @property
@@ -295,12 +307,12 @@ class AgentEmbodimentState:
 
     def clone(self) -> "AgentEmbodimentState":
         """Return a deep tensor-storage clone."""
-        return AgentEmbodimentState(
-            physics=self.physics.clone(),
-            previous_actions=self.previous_actions,
-            measured_acceleration=self.measured_acceleration,
-            extracted=self.extracted,
-            failed=self.failed,
+        return self._from_trusted_parts(
+            self.physics,
+            self.previous_actions,
+            self.measured_acceleration,
+            self.extracted,
+            self.failed,
         )
 
     def replace_physics(
@@ -321,12 +333,12 @@ class AgentEmbodimentState:
 
         _ensure_frozen_dead_agents(self.physics, next_physics)
 
-        return AgentEmbodimentState(
-            physics=next_physics,
-            previous_actions=self.previous_actions,
-            measured_acceleration=self.measured_acceleration,
-            extracted=self.extracted,
-            failed=self.failed,
+        return self._from_trusted_parts(
+            next_physics,
+            self.previous_actions,
+            self.measured_acceleration,
+            self.extracted,
+            self.failed,
         )
 
     def record_transition_measurements(
@@ -342,14 +354,24 @@ class AgentEmbodimentState:
         by the caller from the physical state transition; P0 diagnostics are
         not read or inferred here.
         """
-        # Reuse construction validation, while keeping this method's errors
-        # explicit and tied to the supplied measurement contract.
-        return AgentEmbodimentState(
-            physics=self.physics,
-            previous_actions=applied_actions,
-            measured_acceleration=measured_acceleration,
-            extracted=self.extracted,
-            failed=self.failed,
+        _validate_measurement(
+            "applied_actions",
+            applied_actions,
+            self.physics,
+            bounded_actions=True,
+        )
+        _validate_measurement(
+            "measured_acceleration",
+            measured_acceleration,
+            self.physics,
+        )
+
+        return self._from_trusted_parts(
+            self.physics,
+            applied_actions,
+            measured_acceleration,
+            self.extracted,
+            self.failed,
         )
 
     def set_terminal(
@@ -380,8 +402,6 @@ class AgentEmbodimentState:
         if _has_any(extracted & failed):
             raise ValueError("an agent cannot be extracted and failed together")
 
-        # A repeated same-cause request is harmless. A request for the
-        # opposite cause, or for an unlabelled inactive agent, is invalid.
         invalid_extracted = extracted & (
             self.failed | (~reference.alive & ~self.extracted)
         )
@@ -406,12 +426,12 @@ class AgentEmbodimentState:
             alive=reference.alive & ~newly_terminal,
         )
 
-        return AgentEmbodimentState(
-            physics=next_physics,
-            previous_actions=self.previous_actions,
-            measured_acceleration=self.measured_acceleration,
-            extracted=next_extracted,
-            failed=next_failed,
+        return self._from_trusted_parts(
+            next_physics,
+            self.previous_actions,
+            self.measured_acceleration,
+            next_extracted,
+            next_failed,
         )
 
     def mark_extracted(self, mask: Tensor) -> "AgentEmbodimentState":
