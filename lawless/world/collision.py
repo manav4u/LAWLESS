@@ -187,7 +187,9 @@ def resolve_static_obstacles(
     if not bool(torch.isfinite(represented_radius)) or not bool(
         represented_radius > 0
     ):
-        raise ValueError("agent_radius_m underflows or is non-finite in physics dtype")
+        raise ValueError(
+            "agent_radius_m underflows or is non-finite in physics dtype"
+        )
 
     if isinstance(max_passes, bool) or not isinstance(max_passes, int):
         raise TypeError("max_passes must be an integer in [1, 8]")
@@ -214,7 +216,6 @@ def resolve_static_obstacles(
     flat_alive = physics.alive.reshape(-1, 1)
 
     layout_scale = _layout_scale(world, dtype)
-    tolerance = _tolerance(flat_position, radius, layout_scale)
 
     contact = torch.zeros(
         (flat_position.shape[0], 1),
@@ -225,9 +226,9 @@ def resolve_static_obstacles(
 
     # Report strict escape from the original state as well as any escape
     # introduced by correction. Collision resolution never clears it.
-    boundary_escape = _strict_boundary_escape(flat_position, world).reshape(
-        -1, 1
-    ).clone()
+    boundary_escape = _strict_boundary_escape(
+        flat_position, world
+    ).reshape(-1, 1).clone()
 
     if centers.shape[0] == 0 or flat_position.shape[0] == 0:
         result_physics = physics.clone()
@@ -240,48 +241,64 @@ def resolve_static_obstacles(
 
     combined_radii = radii + represented_radius
 
+    # Construct the four deterministic fallback directions once per call.
+    # Indexing this tensor preserves the original obstacle-index cycle.
+    fallback_normals = torch.tensor(
+        (
+            (1.0, 0.0),
+            (0.0, 1.0),
+            (-1.0, 0.0),
+            (0.0, -1.0),
+        ),
+        dtype=dtype,
+        device=device,
+    )
+
     # Ordered passes, preserving stable obstacle-index ordering.
     for _pass in range(max_passes):
+        # Track both types of state change. A pass with no positional
+        # corrections may still change velocity through sequential contact
+        # projections, so positional correction alone is not a safe exit
+        # condition.
+        pass_changed = torch.zeros_like(contact)
+
         for obstacle_index in range(centers.shape[0]):
             obstacle_center = centers[obstacle_index]
             combined_radius = combined_radii[obstacle_index]
 
             delta = flat_position - obstacle_center
-            distance = torch.linalg.vector_norm(delta, dim=-1, keepdim=True)
+            distance = torch.linalg.vector_norm(
+                delta, dim=-1, keepdim=True
+            )
 
             tau = _tolerance(flat_position, radius, layout_scale)
 
             # Inclusive contact. Dead agents do not participate.
-            active = flat_alive
-            touching = (distance <= combined_radius + tau) & active
+            touching = (distance <= combined_radius + tau) & flat_alive
             contact |= touching
 
             penetration = combined_radius - distance
-            needs_correction = (penetration > tau) & active
+            needs_correction = (penetration > tau) & flat_alive
 
-            # Stable fallback for coincident center; otherwise use the
-            # geometric radial normal.
+            # Stable fallback for coincident centers; otherwise use the
+            # geometric radial normal. Scalar broadcasting avoids expanding
+            # the condition and fallback tensor for every obstacle.
             nonzero = distance > 0.0
-            safe_distance = torch.where(
+            safe_distance = torch.where(nonzero, distance, 1.0)
+            normal = torch.where(
                 nonzero,
-                distance,
-                torch.ones_like(distance),
+                delta / safe_distance,
+                fallback_normals[obstacle_index % 4],
             )
-            normal = delta / safe_distance
-
-            fallback = _fallback_normal(
-                obstacle_index,
-                dtype=dtype,
-                device=device,
-            ).expand_as(normal)
-            normal = torch.where(nonzero.expand_as(normal), normal, fallback)
 
             correction_distance = torch.where(
                 needs_correction,
                 penetration,
-                torch.zeros_like(penetration),
+                0.0,
             )
-            flat_position = flat_position + correction_distance * normal
+            flat_position = (
+                flat_position + correction_distance * normal
+            )
 
             # Zero restitution: remove only inward normal velocity.
             vn = (flat_velocity * normal).sum(dim=-1, keepdim=True)
@@ -289,18 +306,29 @@ def resolve_static_obstacles(
             flat_velocity = flat_velocity - torch.where(
                 remove_inward,
                 vn,
-                torch.zeros_like(vn),
+                0.0,
             ) * normal
+
+            pass_changed |= needs_correction | remove_inward
 
         # Keep strict boundary escape persistent during all passes.
         boundary_escape |= _strict_boundary_escape(
             flat_position, world
         ).reshape(-1, 1)
 
+        # On CPU, one reduction per complete pass is cheaper than continuing
+        # through up to seven redundant passes once both position and
+        # velocity are stable. Do not perform this check on CUDA: converting
+        # a device result to bool would synchronize the device each pass.
+        if device.type == "cpu" and not bool(pass_changed.any()):
+            break
+
     # Final residual check. Contact and unresolved are intentionally distinct.
     for obstacle_index in range(centers.shape[0]):
         delta = flat_position - centers[obstacle_index]
-        distance = torch.linalg.vector_norm(delta, dim=-1, keepdim=True)
+        distance = torch.linalg.vector_norm(
+            delta, dim=-1, keepdim=True
+        )
         tau = _tolerance(flat_position, radius, layout_scale)
 
         residual_penetration = (
@@ -344,3 +372,4 @@ def resolve_static_obstacles(
         unresolved_contact=unresolved.reshape(batch_shape + (1,)),
         boundary_escape=boundary_escape.reshape(batch_shape + (1,)),
     )
+
