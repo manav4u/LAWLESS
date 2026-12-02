@@ -946,14 +946,11 @@ def main():
     # declined, the existing local/Git recovery path remains available.
     drive_mirror = DriveCheckpointMirror.connect(RUN_ROOT)
 
-    # Restore Drive state before Git's restore_missing_files() runs.
-    # Git restoration only fills missing files, so it cannot overwrite
-    # the Drive-restored checkpoint.
-    drive_mirror.restore_if_local_empty()
-
     token = get_optional_github_token()
     persistence = GitPersistence(token)
 
+    # Recover the repository before any checkpoint operation that imports
+    # lawless. Drive mounting itself does not require the package.
     if REPO_ROOT.exists():
         if not (REPO_ROOT / ".git").is_dir():
             raise RuntimeError(
@@ -990,6 +987,28 @@ def main():
             ]
         )
 
+    # Bootstrap the package before Drive restore. In particular,
+    # DriveCheckpointMirror._checkpoint_reader() imports
+    # lawless.optimization.pilot_recovery.
+    run(
+        [
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "-e",
+            str(REPO_ROOT),
+        ]
+    )
+
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+
+    # Restore Drive state before Git's restore_missing_files() runs.
+    # Git restoration only fills missing files, so it cannot overwrite
+    # the Drive-restored checkpoint.
+    drive_mirror.restore_if_local_empty()
+
     persistence.initialize()
     persistence.restore_missing_files()
 
@@ -1010,6 +1029,30 @@ def main():
             f"Commit {resolved_commit} does not contain "
             "lawless/optimization/full_run.py. Refusing to run."
         )
+
+    # pin_repository_to_run_commit() may have checked out a different
+    # commit from the initially fetched branch head. Reinstall so the
+    # editable package and imported code match the exact run commit.
+    run(
+        [
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "-e",
+            str(REPO_ROOT),
+        ]
+    )
+
+    # Keep the pinned checkout first on the import path.
+    if str(REPO_ROOT) in sys.path:
+        sys.path.remove(str(REPO_ROOT))
+    sys.path.insert(0, str(REPO_ROOT))
+
+    # Revalidate after pinning, using the checkpoint reader from the
+    # exact source commit selected for this run.
+    if drive_mirror.enabled:
+        drive_mirror.validate_local_checkpoints()
 
     print(f"Repository: {REPO_URL}", flush=True)
     print(f"Branch: {BRANCH}", flush=True)
@@ -1034,19 +1077,6 @@ def main():
         f"Drive checkpoint mirror enabled: {drive_mirror.enabled}",
         flush=True,
     )
-
-    run(
-        [
-            sys.executable,
-            "-m",
-            "pip",
-            "install",
-            "-e",
-            str(REPO_ROOT),
-        ]
-    )
-
-    sys.path.insert(0, str(REPO_ROOT))
 
     from lawless.optimization.full_run import run_all_stages
 
