@@ -1131,3 +1131,90 @@ def test_real_resolver_obstacle_correction_can_collect_nearby_core(dtype):
         result.energy_restored,
         torch.tensor([[25.0]], dtype=dtype),
     )
+
+
+def test_collection_published_state_has_independent_tensor_ownership():
+    state, objective_config, physics_config = _real_episode_state()
+    resolution = _resolution(
+        state,
+        positions=_all_agents_at_core(state, 0),
+    )
+
+    # Keep snapshots of both inputs so we can prove that mutations to the
+    # published result cannot leak back into either input.
+    original_state = {
+        name: getattr(state.physics, name).clone()
+        for name in (
+            "position",
+            "velocity",
+            "angle",
+            "angular_velocity",
+            "energy",
+            "alive",
+        )
+    }
+    original_resolution = {
+        name: getattr(resolution.physics, name).clone()
+        for name in (
+            "position",
+            "velocity",
+            "angle",
+            "angular_velocity",
+            "energy",
+            "alive",
+        )
+    }
+    original_collected = state.objectives.collected.clone()
+
+    result = collect_cores(
+        state,
+        resolution,
+        objective_config=objective_config,
+        physics_config=physics_config,
+    )
+
+    output_physics = result.episode_state.physics
+
+    # Every published physics tensor must own storage independent of both
+    # the episode input and the collision-resolution snapshot.
+    for name in original_state:
+        output_tensor = getattr(output_physics, name)
+        state_tensor = getattr(state.physics, name)
+        resolution_tensor = getattr(resolution.physics, name)
+
+        assert output_tensor.data_ptr() != state_tensor.data_ptr(), name
+        assert output_tensor.data_ptr() != resolution_tensor.data_ptr(), name
+
+        # Values still follow the intended source: post-resolution physics,
+        # except energy, which is derived from the episode's input energy.
+        if name != "energy":
+            assert torch.equal(
+                output_tensor,
+                original_resolution[name],
+            )
+
+    # The objective component must also be independently owned.
+    assert (
+        result.episode_state.objectives.collected.data_ptr()
+        != state.objectives.collected.data_ptr()
+    )
+
+    # Mutating the published result must not mutate either input.
+    output_physics.position.add_(1.0)
+    output_physics.velocity.add_(1.0)
+    output_physics.angle.add_(1.0)
+    output_physics.angular_velocity.add_(1.0)
+    output_physics.energy.add_(1.0)
+    output_physics.alive.logical_not_()
+    result.episode_state.objectives.collected.logical_not_()
+
+    for name, snapshot in original_state.items():
+        assert torch.equal(getattr(state.physics, name), snapshot), name
+
+    for name, snapshot in original_resolution.items():
+        assert torch.equal(
+            getattr(resolution.physics, name),
+            snapshot,
+        ), name
+
+    assert torch.equal(state.objectives.collected, original_collected)

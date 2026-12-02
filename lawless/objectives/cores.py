@@ -144,9 +144,9 @@ def collect_cores(
     """Collect each newly contacted core once per agent and restore energy.
 
     The operation uses the post-resolution ``resolution.physics`` as its
-    physical-state basis. It records events through
-    ``AgentEpisodeState.mark_collected`` and installs the resulting physics
-    through ``AgentEpisodeState.replace_physics``.
+    physical-state basis. Objective events are staged first, then the
+    resulting energy and updated objectives are published together as one
+    episode transition.
 
     Collection never changes ``alive``, ``extracted``, ``failed``,
     action history, or measured acceleration.
@@ -202,11 +202,14 @@ def collect_cores(
     flat_contact = contact.reshape(agent_count, core_count)
     agent_indices, core_indices = flat_contact.nonzero(as_tuple=True)
 
-    # The existing state API owns duplicate handling, validation, and
-    # independent per-agent collection bookkeeping.
-    next_episode, event_newly_collected = episode_state.mark_collected(
-        agent_indices,
-        core_indices,
+    # Stage the objective transition without constructing an intermediate
+    # episode. The returned event mask preserves the objective API's event
+    # ordering and duplicate-handling semantics.
+    next_objectives, event_newly_collected = (
+        episode_state._mark_collected_parts(
+            agent_indices,
+            core_indices,
+        )
     )
 
     flat_newly_collected = torch.zeros_like(flat_contact)
@@ -246,12 +249,25 @@ def collect_cores(
         torch.zeros_like(input_energy),
     )
 
-    # Start from post-resolution physics, clone it, and replace only energy.
-    # The accepted episode API preserves action history and lifecycle state.
-    next_physics = physics.clone()
-    next_physics.energy = next_energy
+    # Reuse post-resolution physical tensors as inputs. The validated
+    # embodiment replacement below establishes independent ownership, so
+    # cloning the complete AgentState here would be redundant.
+    next_physics = AgentState(
+        position=physics.position,
+        velocity=physics.velocity,
+        angle=physics.angle,
+        angular_velocity=physics.angular_velocity,
+        energy=next_energy,
+        alive=physics.alive,
+    )
 
-    next_episode = next_episode.replace_physics(next_physics)
+    # Publish the staged objectives and replacement physics in one episode
+    # construction. replace_physics retains compatibility, dead-state
+    # freezing, no-resurrection checks, and independent tensor ownership.
+    next_episode = episode_state._replace_physics_and_objectives(
+        next_physics,
+        next_objectives,
+    )
 
     return CoreCollectionResult(
         episode_state=next_episode,

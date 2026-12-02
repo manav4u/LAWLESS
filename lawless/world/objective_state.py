@@ -1,3 +1,4 @@
+
 """Independent per-agent objective collection bookkeeping.
 
 Core indices refer to the stable indices in a GeneratedWorld layout.
@@ -35,8 +36,26 @@ class AgentCoreCollectionState:
         if self.collected.ndim < 1:
             raise ValueError("collected must have a core dimension")
 
-        # Own storage: callers retaining the input cannot mutate this state.
+        # Public construction establishes independent ownership.
         object.__setattr__(self, "collected", self.collected.clone())
+
+    @classmethod
+    def _from_owned_mask(cls, collected: torch.Tensor) -> "AgentCoreCollectionState":
+        """Adopt a newly allocated mask whose storage is already independently owned.
+
+        Private transition path only. The caller must not retain or mutate
+        the tensor after passing it here.
+        """
+        if not isinstance(collected, torch.Tensor):
+            raise TypeError("collected must be a torch.Tensor")
+        if collected.dtype is not torch.bool:
+            raise TypeError("collected must have dtype torch.bool")
+        if collected.ndim < 1:
+            raise ValueError("collected must have a core dimension")
+
+        instance = object.__new__(cls)
+        object.__setattr__(instance, "collected", collected)
+        return instance
 
     @property
     def batch_shape(self) -> torch.Size:
@@ -129,8 +148,8 @@ class AgentCoreCollectionState:
         event_count = agent_indices.numel()
         agent_count = math.prod(self.batch_shape)
 
-        # Clone even for an empty event batch: the returned state must never
-        # share mutable storage with the input state.
+        # This single clone is the independent output storage. It is adopted
+        # directly by the private constructor below, avoiding a second clone.
         updated_mask = self.collected.contiguous().clone()
         newly_collected = torch.zeros(
             (event_count,),
@@ -139,7 +158,10 @@ class AgentCoreCollectionState:
         )
 
         if event_count == 0:
-            return AgentCoreCollectionState(updated_mask), newly_collected
+            return (
+                AgentCoreCollectionState._from_owned_mask(updated_mask),
+                newly_collected,
+            )
 
         # Validate both index categories before doing any updates. Each check
         # reduces the entire event batch to one scalar; there are at most two
@@ -147,8 +169,6 @@ class AgentCoreCollectionState:
         invalid_agents = (agent_indices < 0) | (agent_indices >= agent_count)
         invalid_cores = (core_indices < 0) | (core_indices >= self.core_count)
 
-        # Validate each index category as a batch. At most two scalar
-        # synchronizations; event arrays remain on their original device.
         if bool(invalid_agents.any().item()):
             raise IndexError("agent index out of range")
         if bool(invalid_cores.any().item()):
@@ -182,4 +202,7 @@ class AgentCoreCollectionState:
         newly_collected[first_event_positions] = is_new
         flat_updated[first_pair_keys] = True
 
-        return AgentCoreCollectionState(updated_mask), newly_collected
+        return (
+            AgentCoreCollectionState._from_owned_mask(updated_mask),
+            newly_collected,
+        )

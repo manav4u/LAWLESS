@@ -329,12 +329,46 @@ class AgentEpisodeState:
         Dead-state freezing and no-resurrection validation are delegated to
         AgentEmbodimentState.replace_physics.
         """
+        return self._replace_physics_and_objectives(
+            next_physics,
+            self.objectives.clone(),
+        )
+
+    def _mark_collected_parts(
+        self,
+        agent_indices: Tensor,
+        core_indices: Tensor,
+    ) -> tuple[AgentCoreCollectionState, Tensor]:
+        """Prepare owned objective state and event mask for a collection step.
+
+        This private staging method deliberately does not construct an
+        intermediate AgentEpisodeState. The caller may use the returned
+        event mask to calculate the resulting physics before publishing one
+        combined episode state.
+        """
+        return self.objectives.mark_collected(agent_indices, core_indices)
+
+    def _replace_physics_and_objectives(
+        self,
+        next_physics: AgentState,
+        next_objectives: AgentCoreCollectionState,
+    ) -> "AgentEpisodeState":
+        """Publish a transition from validated, independently owned parts.
+
+        ``next_objectives`` must be a fresh component produced by a validated
+        objective-state operation and must not be mutated by the caller after
+        this method. Physics replacement retains the embodiment component's
+        compatibility, dead-state freezing, and no-resurrection checks.
+        """
+        if not isinstance(next_objectives, AgentCoreCollectionState):
+            raise TypeError("next_objectives must be an AgentCoreCollectionState")
+
         next_embodiment = self.embodiment.replace_physics(next_physics)
         return self._from_owned_parts(
             self.generated_world,
             self.spawn_indices,
             next_embodiment,
-            self.objectives.clone(),
+            next_objectives,
         )
 
     def record_transition_measurements(
@@ -361,7 +395,7 @@ class AgentEpisodeState:
         core_indices: Tensor,
     ) -> tuple["AgentEpisodeState", Tensor]:
         """Record already-decided collection events, without eligibility logic."""
-        next_objectives, newly_collected = self.objectives.mark_collected(
+        next_objectives, newly_collected = self._mark_collected_parts(
             agent_indices,
             core_indices,
         )
