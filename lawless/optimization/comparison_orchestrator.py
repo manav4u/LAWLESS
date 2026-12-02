@@ -248,12 +248,17 @@ def _vector_hash(vector):
     )
 
 
+def _torch_version_identity():
+    # Ignore the local build suffix (+cu130, +cpu, etc.).
+    # Preserve the upstream PyTorch release as an identity constraint.
+    return str(torch.__version__).split("+", 1)[0]
+
 def _identity(initial, schedule):
     return {
         "schema_version": SCHEMA_VERSION,
         "schedule_sha256": _hash_value(schedule_manifest(schedule)),
         "initial_vector_sha256": _vector_hash(initial),
-        "torch_version": str(torch.__version__),
+        "torch_version": _torch_version_identity(),
     }
 
 

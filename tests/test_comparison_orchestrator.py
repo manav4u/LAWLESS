@@ -130,6 +130,37 @@ def test_interrupted_run_resume_matches_uninterrupted_run(
     assert resumed["summaries"] == uninterrupted["summaries"]
 
 
+def test_torch_version_identity_ignores_local_build_tag(monkeypatch):
+    import lawless.optimization.comparison_orchestrator as orchestrator
+
+    monkeypatch.setattr(
+        orchestrator.torch,
+        "__version__",
+        "2.14.1+cu130",
+    )
+    cuda_identity = orchestrator._torch_version_identity()
+
+    monkeypatch.setattr(
+        orchestrator.torch,
+        "__version__",
+        "2.14.1+cpu",
+    )
+    cpu_identity = orchestrator._torch_version_identity()
+
+    monkeypatch.setattr(
+        orchestrator.torch,
+        "__version__",
+        "2.14.0+cpu",
+    )
+    older_identity = orchestrator._torch_version_identity()
+
+    assert cuda_identity == "2.14.1"
+    assert cpu_identity == "2.14.1"
+    assert cuda_identity == cpu_identity
+    assert older_identity == "2.14.0"
+    assert older_identity != cpu_identity
+
+
 def test_partial_method_failure_does_not_block_other_methods(
     tmp_path, authorized, schedule
 ):
