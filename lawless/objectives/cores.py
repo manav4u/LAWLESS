@@ -1,3 +1,4 @@
+
 """Energy-core contact detection and one-time collection."""
 
 from __future__ import annotations
@@ -39,34 +40,11 @@ class CoreCollectionResult:
     energy_restored: Tensor
 
 
-def detect_core_contacts(
+def _detect_core_contacts_validated(
     episode_state: AgentEpisodeState,
     resolution: CollisionResolution,
-    *,
-    objective_config: ObjectiveConfig | None = None,
 ) -> CoreContactResult:
-    """Detect eligible core contacts using post-resolution physical positions.
-
-    Core locations and individual core radii come exclusively from
-    ``episode_state.generated_world``. If supplied, ``objective_config`` is
-    used to validate the configured core count; it does not override geometry.
-
-    Contact is inclusive circle-to-circle contact:
-    distance(agent center, core center) <= agent radius + core radius.
-
-    An agent is eligible only when alive, not extracted, not failed, and
-    neither boundary-escaped nor left in unresolved obstacle contact.
-    Resolved obstacle contact alone does not block collection.
-
-    Energy is not consulted here. In particular, alive=True with energy=0
-    remains eligible under the accepted P0 lifecycle contract.
-    """
-    _validate_episode_and_resolution(
-        episode_state,
-        resolution,
-        objective_config=objective_config,
-    )
-
+    """Detect contacts after the caller has validated episode and resolution."""
     world = episode_state.generated_world
     physics = resolution.physics
     batch_shape = tuple(episode_state.batch_shape)
@@ -126,6 +104,36 @@ def detect_core_contacts(
     )
 
 
+def detect_core_contacts(
+    episode_state: AgentEpisodeState,
+    resolution: CollisionResolution,
+    *,
+    objective_config: ObjectiveConfig | None = None,
+) -> CoreContactResult:
+    """Detect eligible core contacts using post-resolution physical positions.
+
+    Core locations and individual core radii come exclusively from
+    ``episode_state.generated_world``. If supplied, ``objective_config`` is
+    used to validate the configured core count; it does not override geometry.
+
+    Contact is inclusive circle-to-circle contact:
+    distance(agent center, core center) <= agent radius + core radius.
+
+    An agent is eligible only when alive, not extracted, not failed, and
+    neither boundary-escaped nor left in unresolved obstacle contact.
+    Resolved obstacle contact alone does not block collection.
+
+    Energy is not consulted here. In particular, alive=True with energy=0
+    remains eligible under the accepted P0 lifecycle contract.
+    """
+    _validate_episode_and_resolution(
+        episode_state,
+        resolution,
+        objective_config=objective_config,
+    )
+    return _detect_core_contacts_validated(episode_state, resolution)
+
+
 def collect_cores(
     episode_state: AgentEpisodeState,
     resolution: CollisionResolution,
@@ -178,10 +186,11 @@ def collect_cores(
     input_energy = episode_state.physics.energy
     _validate_input_energy(input_energy, max_energy=max_energy)
 
-    detected = detect_core_contacts(
+    # The episode/resolution pair was validated immediately above. Reuse
+    # that validation rather than invoking the public validating wrapper.
+    detected = _detect_core_contacts_validated(
         episode_state,
         resolution,
-        objective_config=objective_config,
     )
     contact = detected.contact
 
