@@ -170,34 +170,77 @@ def _progress_worker(
     budget,
     started,
     stop,
+    live_counter,
+    live_lock,
+    baseline_completed,
 ):
     while not stop.wait(60):
-        done = min(_completed_receipts(checkpoint_path), budget)
-        elapsed = time.monotonic() - started
-        rate = done / elapsed if elapsed > 0 and done else 0.0
-        remaining = (
-            (budget - done) / rate if rate > 0 else None
+        persisted = min(
+            _completed_receipts(checkpoint_path),
+            budget,
         )
+
+        with live_lock:
+            live_completed = live_counter["completed"]
+            running = live_counter["running"]
+
+        live_total = min(
+            baseline_completed + live_completed,
+            budget,
+        )
+
+        done = max(persisted, live_total)
+        done = min(done, budget)
+
+        elapsed = time.monotonic() - started
+
+        newly_completed = max(
+            0,
+            done - baseline_completed,
+        )
+
+        rate = (
+            newly_completed / elapsed
+            if elapsed > 0 and newly_completed > 0
+            else 0.0
+        )
+
+        remaining = (
+            (budget - done) / rate
+            if rate > 0
+            else None
+        )
+
         progress = {
             "stage": stage,
             "episodes_done": done,
             "episode_budget": budget,
+            "episodes_running": running,
+            "episodes_completed_this_session": live_completed,
+            "persisted_receipts": persisted,
             "elapsed_seconds": round(elapsed, 2),
             "eta_seconds": (
-                round(remaining, 2) if remaining is not None else None
+                round(remaining, 2)
+                if remaining is not None
+                else None
             ),
             "updated_utc": datetime.now(timezone.utc).isoformat(),
         }
+
         _atomic_progress(progress_path, progress)
-        print(
-            f"[{stage}] {done}/{budget} episodes | "
-            f"elapsed={elapsed:.0f}s | "
-            f"ETA={remaining:.0f}s" if remaining is not None
-            else f"[{stage}] {done}/{budget} episodes | "
-                 f"elapsed={elapsed:.0f}s | ETA unknown",
-            flush=True,
+
+        eta_text = (
+            f"ETA={remaining:.0f}s"
+            if remaining is not None
+            else "ETA unknown"
         )
 
+        print(
+            f"[{stage}] {done}/{budget} episodes completed | "
+            f"running={running} | "
+            f"elapsed={elapsed:.0f}s | {eta_text}",
+            flush=True,
+        )
 
 def verify_stage(stage_dir, stage):
     """Require valid evidence, complete methods, and exact receipt coverage."""
@@ -298,6 +341,7 @@ def run_stage(
     if stage != "S0":
         previous = STAGE_ORDER[STAGE_ORDER.index(stage) - 1]
         gate = promotion_gate(Path(run_root), previous)
+
         if gate["allowed"] is not True:
             raise PermissionError(
                 f"{stage} promotion blocked: {gate['reason']}"
@@ -305,30 +349,74 @@ def run_stage(
 
     schedule = make_schedule(stage)
     budget = schedule_manifest(schedule)["episode_budget"]
+
     output.mkdir(parents=True, exist_ok=True)
     evidence_dir.mkdir(parents=True, exist_ok=True)
 
     # Re-create only the authorization record. The orchestrator independently
     # validates its exact commit, manifest identity, schedule and budget.
     write_delegated_authorization(
-        root, authorization_path, schedule
+        root,
+        authorization_path,
+        schedule,
     )
 
     initial = flatten_parameters(
         MemoryController(seed=7)
     ).detach().cpu()
 
-    runner = episode_runner or make_episode_runner(max_steps)
+    underlying_runner = (
+        episode_runner or make_episode_runner(max_steps)
+    )
+
+    # Count successful episode completions directly. This is independent
+    # of the orchestrator's internal checkpoint JSON representation.
+    live_lock = threading.Lock()
+    live_counter = {
+        "completed": 0,
+        "running": 0,
+    }
+
+    def counted_episode_runner(vector, seed):
+        with live_lock:
+            live_counter["running"] += 1
+
+        try:
+            result = underlying_runner(vector, seed)
+
+            with live_lock:
+                live_counter["completed"] += 1
+
+            return result
+
+        finally:
+            with live_lock:
+                live_counter["running"] -= 1
+
+    baseline_completed = min(
+        _completed_receipts(checkpoint_path),
+        budget,
+    )
+
     started = time.monotonic()
     stop = threading.Event()
+
     monitor = threading.Thread(
         target=_progress_worker,
         args=(
-            checkpoint_path, progress_path, stage,
-            budget, started, stop,
+            checkpoint_path,
+            progress_path,
+            stage,
+            budget,
+            started,
+            stop,
+            live_counter,
+            live_lock,
+            baseline_completed,
         ),
         daemon=True,
     )
+
     monitor.start()
 
     try:
@@ -336,7 +424,7 @@ def run_stage(
             repo_root=root,
             authorization_path=authorization_path,
             initial=initial,
-            episode_runner=runner,
+            episode_runner=counted_episode_runner,
             output_dir=evidence_dir,
             schedule=schedule,
             resume=checkpoint_path.exists(),
@@ -348,16 +436,29 @@ def run_stage(
     elapsed = time.monotonic() - started
     completed = len(result["receipts"])
 
-    _atomic_progress(progress_path, {
-        "stage": stage,
-        "episodes_done": completed,
-        "episode_budget": budget,
-        "elapsed_seconds": round(elapsed, 2),
-        "eta_seconds": 0 if completed == budget else None,
-        "updated_utc": datetime.now(timezone.utc).isoformat(),
-    })
+    _atomic_progress(
+        progress_path,
+        {
+            "stage": stage,
+            "episodes_done": completed,
+            "episode_budget": budget,
+            "episodes_running": 0,
+            "episodes_completed_this_session": (
+                live_counter["completed"]
+            ),
+            "persisted_receipts": _completed_receipts(
+                checkpoint_path
+            ),
+            "elapsed_seconds": round(elapsed, 2),
+            "eta_seconds": (
+                0 if completed == budget else None
+            ),
+            "updated_utc": datetime.now(timezone.utc).isoformat(),
+        },
+    )
 
     verification = verify_comparison_evidence(evidence_dir)
+
     if verification["valid"] is not True:
         raise RuntimeError(
             f"{stage}: evidence verification failed: "
@@ -373,23 +474,31 @@ def run_stage(
     )
 
     if report_result["verification"]["valid"] is not True:
-        raise RuntimeError(f"{stage}: C18 report verification failed")
+        raise RuntimeError(
+            f"{stage}: C18 report verification failed"
+        )
 
     verified = verify_stage(output, stage)
+
     stage_record = {
         **verified,
         "elapsed_seconds": round(elapsed, 2),
         "commit": current_commit(root),
         "completed_utc": datetime.now(timezone.utc).isoformat(),
     }
-    write_json(output / "stage_verified.json", stage_record)
+
+    write_json(
+        output / "stage_verified.json",
+        stage_record,
+    )
+
     print(
         f"[{stage}] COMPLETE: {completed}/{budget}; "
-        f"verified evidence and report.",
+        "verified evidence and report.",
         flush=True,
     )
-    return stage_record
 
+    return stage_record
 
 def run_all_stages(
     repo_root,
