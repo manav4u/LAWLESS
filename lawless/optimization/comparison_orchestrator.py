@@ -248,10 +248,13 @@ def _vector_hash(vector):
     )
 
 
+def _normalize_torch_version(version: str) -> str:
+    """Ignore local build tags while retaining the upstream PyTorch version."""
+    return str(version).split("+", 1)[0]
+
+
 def _torch_version_identity():
-    # Ignore the local build suffix (+cu130, +cpu, etc.).
-    # Preserve the upstream PyTorch release as an identity constraint.
-    return str(torch.__version__).split("+", 1)[0]
+    return _normalize_torch_version(torch.__version__)
 
 def _identity(initial, schedule):
     return {
@@ -683,7 +686,18 @@ def run_comparison_experiment(
             raise FileNotFoundError("Resume requested without checkpoint")
 
         state = read_checkpoint(checkpoint_path)
-        if state.get("identity") != expected_identity:
+
+        stored_identity = state.get("identity")
+        if isinstance(stored_identity, dict):
+            stored_identity = dict(stored_identity)
+            stored_torch_version = stored_identity.get("torch_version")
+
+            if isinstance(stored_torch_version, str):
+                stored_identity["torch_version"] = _normalize_torch_version(
+                    stored_torch_version
+                )
+
+        if stored_identity != expected_identity:
             raise ValueError("Checkpoint identity mismatch")
 
         if state.get("schema_version") != SCHEMA_VERSION:

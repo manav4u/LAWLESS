@@ -161,6 +161,135 @@ def test_torch_version_identity_ignores_local_build_tag(monkeypatch):
     assert older_identity != cpu_identity
 
 
+def test_resume_accepts_checkpoint_with_different_local_torch_build_tag(
+    tmp_path, authorized, schedule, monkeypatch
+):
+    from lawless.optimization.pilot_recovery import make_checkpoint
+
+    monkeypatch.setattr(
+        orchestrator.torch,
+        "__version__",
+        "2.14.1+cu130",
+    )
+
+    interrupted = {"raised": False}
+
+    def interrupt_once(vector, seed):
+        if not interrupted["raised"]:
+            interrupted["raised"] = True
+            raise KeyboardInterrupt("simulated interruption")
+        return fake_episode(vector, seed)
+
+    with pytest.raises(KeyboardInterrupt, match="simulated interruption"):
+        run(
+            tmp_path,
+            interrupt_once,
+            schedule,
+            "cuda_checkpoint",
+        )
+
+    checkpoint = tmp_path / "cuda_checkpoint" / "checkpoint.json"
+    assert checkpoint.is_file()
+
+    # Stage a legacy checkpoint written with the raw CUDA build tag.
+    record = json.loads(checkpoint.read_text())
+    record["payload"]["identity"]["torch_version"] = "2.14.1+cu130"
+    checkpoint.write_text(
+        json.dumps(make_checkpoint(record["payload"]), sort_keys=True)
+    )
+
+    original = json.loads(checkpoint.read_text())
+    assert original["payload"]["identity"]["torch_version"] == "2.14.1+cu130"
+
+    monkeypatch.setattr(
+        orchestrator.torch,
+        "__version__",
+        "2.14.1+cpu",
+    )
+
+    resumed = run(
+        tmp_path,
+        fake_episode,
+        schedule,
+        "cuda_checkpoint",
+        resume=True,
+    )
+
+    uninterrupted = run(
+        tmp_path,
+        fake_episode,
+        schedule,
+        "cpu_uninterrupted",
+    )
+
+    assert resumed["receipts"] == uninterrupted["receipts"]
+    assert resumed["summaries"] == uninterrupted["summaries"]
+
+    # Resume must not rewrite or normalize the stored checkpoint identity.
+    after_resume = json.loads(checkpoint.read_text())
+    assert after_resume["payload"]["identity"] == original["payload"]["identity"]
+
+
+def test_resume_rejects_checkpoint_with_different_torch_release(
+    tmp_path, authorized, schedule, monkeypatch
+):
+    from lawless.optimization.pilot_recovery import make_checkpoint
+
+    monkeypatch.setattr(
+        orchestrator.torch,
+        "__version__",
+        "2.14.1+cu130",
+    )
+
+    interrupted = {"raised": False}
+
+    def interrupt_once(vector, seed):
+        if not interrupted["raised"]:
+            interrupted["raised"] = True
+            raise KeyboardInterrupt("simulated interruption")
+        return fake_episode(vector, seed)
+
+    with pytest.raises(KeyboardInterrupt, match="simulated interruption"):
+        run(
+            tmp_path,
+            interrupt_once,
+            schedule,
+            "older_checkpoint",
+        )
+
+    checkpoint = tmp_path / "older_checkpoint" / "checkpoint.json"
+    record = json.loads(checkpoint.read_text())
+
+    # Simulate a checkpoint created under a different upstream release.
+    record["payload"]["identity"]["torch_version"] = "2.14.0"
+    checkpoint.write_text(
+        json.dumps(make_checkpoint(record["payload"]), sort_keys=True)
+    )
+
+    monkeypatch.setattr(
+        orchestrator.torch,
+        "__version__",
+        "2.14.1+cpu",
+    )
+
+    calls = {"count": 0}
+
+    def should_not_run(vector, seed):
+        calls["count"] += 1
+        return fake_episode(vector, seed)
+
+    with pytest.raises(ValueError, match="Checkpoint identity mismatch"):
+        run(
+            tmp_path,
+            should_not_run,
+            schedule,
+            "older_checkpoint",
+            resume=True,
+        )
+
+    assert calls["count"] == 0
+
+
 def test_partial_method_failure_does_not_block_other_methods(
     tmp_path, authorized, schedule
 ):
