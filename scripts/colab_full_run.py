@@ -88,6 +88,168 @@ def make_auth_header(token):
     return f"AUTHORIZATION: basic {encoded}"
 
 
+def _checkpoint_progress(method_state):
+    """Return a conservative, ordered progress position for one method."""
+    if not isinstance(method_state, dict):
+        raise ValueError("Checkpoint method state must be an object")
+
+    generation = method_state.get("generation")
+    candidate_index = method_state.get("candidate_index")
+    status = method_state.get("status")
+
+    if (
+        type(generation) is not int
+        or generation < 0
+        or type(candidate_index) is not int
+        or candidate_index < 0
+    ):
+        raise ValueError("Invalid checkpoint method progress")
+
+    # A failed method is not safely orderable against a running or completed
+    # method. The only safe comparison is exact equality of its full state.
+    if status == "failed":
+        return None
+
+    status_rank = {
+        "running": 0,
+        "completed": 1,
+    }.get(status)
+
+    if status_rank is None:
+        raise ValueError("Unknown checkpoint method status")
+
+    return generation, candidate_index, status_rank
+
+
+def _valid_checkpoint_receipts(receipts, methods):
+    """Validate the durable receipt records used for progress comparison."""
+    if not isinstance(receipts, list):
+        return False
+
+    if not isinstance(methods, dict):
+        return False
+
+    for receipt in receipts:
+        if not isinstance(receipt, dict):
+            return False
+
+        if receipt.get("method") not in methods:
+            return False
+
+        if receipt.get("phase") not in ("search", "heldout"):
+            return False
+
+        for key in ("generation", "candidate_index", "seed", "steps"):
+            value = receipt.get(key)
+            if type(value) is not int or value < 0:
+                return False
+
+        if type(receipt.get("success")) is not bool:
+            return False
+
+    return True
+
+
+def _checkpoint_relation(local_payload, drive_payload):
+    """
+    Compare two validated checkpoint payloads.
+
+    Returns one of:
+        "equal", "local_ahead", "drive_ahead", "conflict"
+
+    This function never selects a winner based only on receipt count.
+    """
+    from lawless.optimization.pilot_recovery import canonical_bytes
+
+    if not isinstance(local_payload, dict) or not isinstance(
+        drive_payload, dict
+    ):
+        return "conflict"
+
+    # Identity and schedule must match exactly. In particular, do not
+    # normalize or weaken experiment/source/schedule identity here.
+    if (
+        local_payload.get("identity") != drive_payload.get("identity")
+        or local_payload.get("schedule") != drive_payload.get("schedule")
+        or local_payload.get("schema_version")
+        != drive_payload.get("schema_version")
+    ):
+        return "conflict"
+
+    local_receipts = local_payload.get("receipts")
+    drive_receipts = drive_payload.get("receipts")
+
+    local_methods = local_payload.get("methods")
+    drive_methods = drive_payload.get("methods")
+
+    if (
+        not isinstance(local_methods, dict)
+        or not isinstance(drive_methods, dict)
+        or local_methods.keys() != drive_methods.keys()
+    ):
+        return "conflict"
+
+    if not _valid_checkpoint_receipts(local_receipts, local_methods):
+        return "conflict"
+
+    if not _valid_checkpoint_receipts(drive_receipts, drive_methods):
+        return "conflict"
+
+    common_length = min(len(local_receipts), len(drive_receipts))
+
+    if local_receipts[:common_length] != drive_receipts[:common_length]:
+        return "conflict"
+
+    local_ahead = len(local_receipts) > len(drive_receipts)
+    drive_ahead = len(drive_receipts) > len(local_receipts)
+
+    for name in local_methods:
+        local_state = local_methods[name]
+        drive_state = drive_methods[name]
+
+        try:
+            local_progress = _checkpoint_progress(local_state)
+            drive_progress = _checkpoint_progress(drive_state)
+        except (TypeError, ValueError):
+            return "conflict"
+
+        # Failed states cannot be ordered against a different state.
+        if local_progress is None or drive_progress is None:
+            if canonical_bytes(local_state) != canonical_bytes(drive_state):
+                return "conflict"
+            continue
+
+        if local_progress < drive_progress:
+            drive_ahead = True
+        elif drive_progress < local_progress:
+            local_ahead = True
+        elif canonical_bytes(local_state) != canonical_bytes(drive_state):
+            # Same generation/candidate/status but different optimizer,
+            # candidate, fitness, or result state is not safely orderable.
+            return "conflict"
+
+        if local_ahead and drive_ahead:
+            return "conflict"
+
+    if local_ahead and drive_ahead:
+        return "conflict"
+
+    if local_ahead:
+        return "local_ahead"
+
+    if drive_ahead:
+        return "drive_ahead"
+
+    # Equal progress positions and equal receipt histories must have equal
+    # complete payloads. This catches differences in fields not represented
+    # by the progress tuple.
+    if canonical_bytes(local_payload) != canonical_bytes(drive_payload):
+        return "conflict"
+
+    return "equal"
+
+
+
 class DriveCheckpointMirror:
     """
     Durable mirror for the run's atomic JSON checkpoints.
@@ -163,18 +325,12 @@ class DriveCheckpointMirror:
             )
 
         except Exception as exc:
-            print(
-                "WARNING: Google Drive is unavailable; continuing "
-                "with local checkpoints and optional Git persistence only. "
-                f"Reason: {type(exc).__name__}: {exc}",
-                flush=True,
-            )
-            return cls(
-                run_root,
-                DRIVE_CHECKPOINT_ROOT,
-                enabled=False,
-            )
-
+            cls.enabled = False
+            raise RuntimeError(
+                "Drive checkpoint persistence is required, but Drive "
+                "could not be mounted and verified. Refusing to start "
+                "or resume the experiment without its checkpoint mirror."
+            ) from exc
     @staticmethod
     def _checkpoint_reader():
         from lawless.optimization.pilot_recovery import read_checkpoint
@@ -257,199 +413,217 @@ class DriveCheckpointMirror:
                 pass
             raise
 
-    def sync_file(self, source):
-        """
-        Synchronously mirror one file after its local writer has completed.
-        """
-        if not self.enabled:
-            return False
+    def _mirror_path_for(self, local_path):
+        local_path = Path(local_path).resolve()
+        relative = local_path.relative_to(Path(self.run_root).resolve())
+        return Path(DRIVE_CHECKPOINT_ROOT) / relative
 
-        source = Path(source)
+    def sync_file(self, source):
+        if not self.enabled:
+            raise RuntimeError(
+                "Drive checkpoint mirror is disabled; refusing sync"
+            )
+
+        source = Path(source).resolve()
 
         try:
-            relative = source.resolve().relative_to(
-                self.run_root.resolve()
-            )
+            relative = source.relative_to(Path(self.run_root).resolve())
         except ValueError as exc:
             raise ValueError(
                 f"Refusing to mirror a file outside RUN_ROOT: {source}"
             ) from exc
 
-        destination = self.mirror_root / relative
+        destination = Path(DRIVE_CHECKPOINT_ROOT) / relative
 
         with self.lock:
-            self._atomic_copy(source, destination)
+            if source.name == "checkpoint.json":
+                # Validate local envelope before considering it for mirroring.
+                local_payload = self._checkpoint_reader()(source)
 
-            # The checkout marker pins the source tree used to produce the
-            # checkpoint. Keep it beside the mirrored run state.
-            marker = self.run_root / ".checkout_commit"
-            if marker.is_file() and source != marker:
+                if not destination.exists():
+                    self._atomic_copy(source, destination)
+                else:
+                    # Validate Drive envelope before comparing either side.
+                    drive_payload = self._checkpoint_reader()(destination)
+                    relation = _checkpoint_relation(
+                        local_payload,
+                        drive_payload,
+                    )
+
+                    if relation == "local_ahead":
+                        self._atomic_copy(source, destination)
+
+                    elif relation == "drive_ahead":
+                        # Restore the authoritative newer checkpoint locally,
+                        # then stop: the in-memory experiment state is stale.
+                        self._atomic_copy(destination, source)
+                        raise RuntimeError(
+                            "Drive checkpoint is ahead of local state; "
+                            f"restored Drive version and stopped: {relative}"
+                        )
+
+                    elif relation == "equal":
+                        pass
+
+                    else:
+                        raise RuntimeError(
+                            "Local and Drive checkpoints conflict; "
+                            f"neither was overwritten: {relative}"
+                        )
+
+            else:
+                self._atomic_copy(source, destination)
+
+            checkout_marker = Path(self.run_root) / ".checkout_commit"
+            if checkout_marker.is_file():
+                marker_destination = (
+                    Path(DRIVE_CHECKPOINT_ROOT) / ".checkout_commit"
+                )
                 self._atomic_copy(
-                    marker,
-                    self.mirror_root / ".checkout_commit",
+                    checkout_marker,
+                    marker_destination,
                 )
 
         print(
-            f"[Drive checkpoint] mirrored {relative}",
+            f"Mirrored: {relative}",
             flush=True,
         )
-        return True
 
-    def sync_tree(self, *, reason):
-        """
-        Mirror all run files at stage/final boundaries.
-
-        Per-episode checkpoint durability is handled by sync_file().
-        This broader sync preserves reports, receipts, stage markers,
-        and other run artifacts.
-        """
+    def sync_tree(self, reason="manual"):
         if not self.enabled:
-            return False
+            raise RuntimeError(
+                "Drive checkpoint mirror is disabled; refusing tree sync"
+            )
 
-        if not self.run_root.is_dir():
-            return False
-
+        run_root = Path(self.run_root).resolve()
         copied = 0
 
         with self.lock:
-            for source in self.run_root.rglob("*"):
+            for source in run_root.rglob("*"):
                 if not source.is_file():
                     continue
 
-                relative = source.relative_to(self.run_root)
+                if any(
+                    part in {
+                        "__pycache__",
+                        ".pytest_cache",
+                    }
+                    for part in source.parts
+                ):
+                    continue
 
                 if (
-                    "__pycache__" in relative.parts
-                    or ".pytest_cache" in relative.parts
-                    or source.suffix == ".pyc"
+                    source.suffix in {".pyc", ".tmp"}
                     or source.name.endswith(".tmp")
                 ):
                     continue
 
-                destination = self.mirror_root / relative
+                if source.name == "checkpoint.json":
+                    # All checkpoint writes go through the guarded comparator.
+                    self.sync_file(source)
+                    continue
+
+                relative = source.relative_to(run_root)
+                destination = Path(DRIVE_CHECKPOINT_ROOT) / relative
                 self._atomic_copy(source, destination)
                 copied += 1
 
         print(
-            f"[Drive checkpoint] tree sync complete: "
-            f"reason={reason}, files={copied}",
+            f"Drive tree sync complete ({reason}); "
+            f"{copied} non-checkpoint file(s) copied.",
             flush=True,
         )
-        return True
 
     def restore_if_local_empty(self):
-        """
-        Restore a Drive snapshot only when RUN_ROOT has no checkpoint files.
-
-        Every mirrored checkpoint is validated before it is copied. Every
-        restored local checkpoint is validated again after the copy.
-        Existing local files are never overwritten.
-        """
         if not self.enabled:
-            print(
-                "Drive restore skipped: mirror is disabled.",
-                flush=True,
+            raise RuntimeError(
+                "Drive checkpoint mirror is disabled; refusing restore"
             )
-            return 0
 
-        read_checkpoint = self._checkpoint_reader()
+        local_paths = {
+            path.resolve()
+            for path in self._local_checkpoint_paths()
+        }
+        drive_paths = {
+            path.resolve()
+            for path in self._mirror_checkpoint_paths()
+        }
 
-        local_checkpoints = self._local_checkpoint_paths()
-        if local_checkpoints:
-            for path in local_checkpoints:
-                read_checkpoint(path)
+        local_by_relative = {
+            path.relative_to(Path(self.run_root).resolve()): path
+            for path in local_paths
+        }
+        drive_by_relative = {
+            path.relative_to(Path(DRIVE_CHECKPOINT_ROOT).resolve()): path
+            for path in drive_paths
+        }
 
-            print(
-                "Drive restore skipped: local checkpoint(s) already exist "
-                "and passed integrity validation.",
-                flush=True,
-            )
-            return 0
-
-        mirror_checkpoints = self._mirror_checkpoint_paths()
-        if not mirror_checkpoints:
-            print(
-                "No Drive checkpoint found; startup will use the existing "
-                "Git/local recovery path.",
-                flush=True,
-            )
-            return 0
-
-        valid_mirror_checkpoints = []
-        for checkpoint in mirror_checkpoints:
-            try:
-                read_checkpoint(checkpoint)
-                valid_mirror_checkpoints.append(checkpoint)
-            except Exception as exc:
-                print(
-                    "WARNING: ignoring invalid mirrored checkpoint "
-                    f"{checkpoint}: {type(exc).__name__}: {exc}",
-                    flush=True,
-                )
-
-        if not valid_mirror_checkpoints:
-            print(
-                "WARNING: no valid Drive checkpoints were found; "
-                "falling back to the existing Git/local recovery path.",
-                flush=True,
-            )
-            return 0
-
-        self.run_root.mkdir(parents=True, exist_ok=True)
         restored = 0
 
-        # Restore only files that are absent locally. In particular, never
-        # overwrite a local file if another recovery mechanism has already
-        # populated it.
-        for source in self.mirror_root.rglob("*"):
-            if not source.is_file():
-                continue
-
-            relative = source.relative_to(self.mirror_root)
-
-            if (
-                "__pycache__" in relative.parts
-                or ".pytest_cache" in relative.parts
-                or source.suffix == ".pyc"
-                or source.name.endswith(".tmp")
-            ):
-                continue
-
-            if (
-                source.name == "checkpoint.json"
-                and "evidence" in source.parts
-                and source not in valid_mirror_checkpoints
-            ):
-                continue
-
-            destination = self.run_root / relative
-            if destination.exists():
-                continue
-
-            self._atomic_copy(source, destination)
-            restored += 1
-
-        # Validate the local restored copies, not just the Drive originals.
-        restored_checkpoints = self._local_checkpoint_paths()
-        if not restored_checkpoints:
-            raise RuntimeError(
-                "Drive restore copied files but no local checkpoint "
-                "was restored."
+        with self.lock:
+            relatives = sorted(
+                set(local_by_relative) | set(drive_by_relative),
+                key=str,
             )
 
-        for checkpoint in restored_checkpoints:
-            read_checkpoint(checkpoint)
+            for relative in relatives:
+                local_path = (
+                    Path(self.run_root) / relative
+                )
+                drive_path = (
+                    Path(DRIVE_CHECKPOINT_ROOT) / relative
+                )
+
+                local_exists = local_path.is_file()
+                drive_exists = drive_path.is_file()
+
+                if local_exists and drive_exists:
+                    local_payload = self._checkpoint_reader()(local_path)
+                    drive_payload = self._checkpoint_reader()(drive_path)
+
+                    relation = _checkpoint_relation(
+                        local_payload,
+                        drive_payload,
+                    )
+
+                    if relation == "equal":
+                        continue
+
+                    if relation == "local_ahead":
+                        self._atomic_copy(local_path, drive_path)
+                        continue
+
+                    if relation == "drive_ahead":
+                        self._atomic_copy(drive_path, local_path)
+                        restored += 1
+                        continue
+
+                    raise RuntimeError(
+                        "Checkpoint reconciliation conflict; "
+                        f"neither copy was overwritten: {relative}"
+                    )
+
+                if local_exists:
+                    # Validate before seeding a missing Drive checkpoint.
+                    self._checkpoint_reader()(local_path)
+                    self._atomic_copy(local_path, drive_path)
+                    continue
+
+                if drive_exists:
+                    # Validate before restoring a missing local checkpoint.
+                    self._checkpoint_reader()(drive_path)
+                    self._atomic_copy(drive_path, local_path)
+                    restored += 1
+
+        # Re-read every local checkpoint after reconciliation.
+        self.validate_local_checkpoints()
 
         print(
-            f"Drive restore complete: restored {restored} file(s), "
-            f"validated {len(restored_checkpoints)} checkpoint(s).",
+            "Drive checkpoint reconciliation complete; "
+            f"restored {restored} checkpoint(s).",
             flush=True,
         )
         return restored
-
-
-class GitPersistence:
-    """Optional GitHub persistence for local C19 run artifacts."""
 
     def __init__(self, token):
         self.token = token
@@ -767,41 +941,63 @@ class GitPersistence:
                 )
 
 
-def install_drive_checkpoint_hook(mirror):
+def require_s1_resume_if_drive_checkpoint_exists(mirror, run_root):
     """
-    Wrap the exact writer alias used by comparison_orchestrator.
+    Refuse to enter the stage ladder if Drive has S1 state that is not
+    present and exactly reconciled in the local S1 checkpoint path.
+    """
+    if not mirror.enabled:
+        raise RuntimeError(
+            "Drive mirror is not enabled; refusing C19 stage execution"
+        )
 
-    The original atomic local write always happens first. A Drive mirror
-    failure is logged and does not turn a successful local checkpoint
-    into a failed experiment episode.
-    """
+    drive_path = (
+        Path(DRIVE_CHECKPOINT_ROOT)
+        / "S1"
+        / "evidence"
+        / "checkpoint.json"
+    )
+    local_path = (
+        Path(run_root)
+        / "S1"
+        / "evidence"
+        / "checkpoint.json"
+    )
+
+    if not drive_path.is_file():
+        return
+
+    if not local_path.is_file():
+        raise RuntimeError(
+            "Drive contains an S1 checkpoint, but the local S1 "
+            "checkpoint is missing. Refusing to start the stage ladder "
+            "with resume=False."
+        )
+
+    local_payload = mirror._checkpoint_reader()(local_path)
+    drive_payload = mirror._checkpoint_reader()(drive_path)
+
+    relation = _checkpoint_relation(local_payload, drive_payload)
+
+    if relation != "equal":
+        raise RuntimeError(
+            "S1 local and Drive checkpoints are not reconciled "
+            f"({relation}). Refusing to enter the stage ladder."
+        )
+
+
+def install_drive_checkpoint_hook(mirror):
     from lawless.optimization import comparison_orchestrator
 
-    original_writer = comparison_orchestrator.atomic_write_checkpoint
+    original = comparison_orchestrator.atomic_write_checkpoint
 
-    def durable_atomic_write_checkpoint(path, payload):
-        result = original_writer(path, payload)
-
-        try:
-            mirror.sync_file(Path(path))
-        except Exception as exc:
-            print(
-                "WARNING: local checkpoint succeeded, but Drive mirror "
-                f"failed: {type(exc).__name__}: {exc}. "
-                "The local checkpoint remains valid.",
-                flush=True,
-            )
-
+    def mirrored_atomic_write(path, payload):
+        result = original(path, payload)
+        mirror.sync_file(Path(path))
         return result
 
     comparison_orchestrator.atomic_write_checkpoint = (
-        durable_atomic_write_checkpoint
-    )
-
-    print(
-        "Drive checkpoint hook installed on "
-        "comparison_orchestrator.atomic_write_checkpoint.",
-        flush=True,
+        mirrored_atomic_write
     )
 
 
@@ -1098,6 +1294,11 @@ def main():
             "Starting/resuming C19 using the existing stage ladder "
             "and promotion gates.",
             flush=True,
+        )
+
+        require_s1_resume_if_drive_checkpoint_exists(
+            drive_mirror,
+            RUN_ROOT,
         )
 
         run_all_stages(
