@@ -508,32 +508,43 @@ def assemble_observations(
 
     # Zero every non-lidar channel for inactive agents. This includes
     # exhausted agents whose terminal-cause annotations may both be false.
-    def mask_alive(value: torch.Tensor) -> torch.Tensor:
-        mask = alive
-        while mask.ndim < value.ndim:
-            mask = mask.unsqueeze(-1)
-        return torch.where(mask, value, torch.zeros_like(value))
-
-    channels = [
-        mask_alive(relative_x.unsqueeze(-1)),
-        mask_alive(relative_y.unsqueeze(-1)),
-        mask_alive(distance.unsqueeze(-1)),
-        mask_alive(bearing_sin.unsqueeze(-1)),
-        mask_alive(bearing_cos.unsqueeze(-1)),
-        mask_alive(velocity_x.unsqueeze(-1)),
-        mask_alive(velocity_y.unsqueeze(-1)),
-        mask_alive(angular_velocity),
-        mask_alive(heading_sin.unsqueeze(-1)),
-        mask_alive(heading_cos.unsqueeze(-1)),
-        lidar,
-        mask_alive(actions_work[..., 0:1]),
-        mask_alive(actions_work[..., 1:2]),
-        mask_alive(acceleration_x.unsqueeze(-1)),
-        mask_alive(acceleration_y.unsqueeze(-1)),
-        mask_alive(energy),
+    #
+    # Assemble the ten channels before lidar and five channels after lidar
+    # into two blocks. One alive mask per block replaces the previous
+    # per-channel masking operations without changing channel values.
+    prefix_channels = [
+        relative_x.unsqueeze(-1),
+        relative_y.unsqueeze(-1),
+        distance.unsqueeze(-1),
+        bearing_sin.unsqueeze(-1),
+        bearing_cos.unsqueeze(-1),
+        velocity_x.unsqueeze(-1),
+        velocity_y.unsqueeze(-1),
+        angular_velocity,
+        heading_sin.unsqueeze(-1),
+        heading_cos.unsqueeze(-1),
     ]
 
-    observations_work = torch.cat(channels, dim=-1)
+    suffix_channels = [
+        actions_work[..., 0:1],
+        actions_work[..., 1:2],
+        acceleration_x.unsqueeze(-1),
+        acceleration_y.unsqueeze(-1),
+        energy,
+    ]
+
+    prefix = torch.cat(prefix_channels, dim=-1)
+    suffix = torch.cat(suffix_channels, dim=-1)
+
+    alive_mask = alive.unsqueeze(-1)
+    prefix = torch.where(alive_mask, prefix, torch.zeros_like(prefix))
+    suffix = torch.where(alive_mask, suffix, torch.zeros_like(suffix))
+
+    observations_work = torch.cat(
+        (prefix, lidar, suffix),
+        dim=-1,
+    )
+
     if tuple(observations_work.shape) != batch_shape + (OBSERVATION_SIZE,):
         raise RuntimeError("internal observation assembly shape error")
 
