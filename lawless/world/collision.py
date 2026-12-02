@@ -1,3 +1,4 @@
+
 """Endpoint static-circle collision resolution for LAWLESS P1.3.
 
 This module performs bounded, deterministic positional depenetration and
@@ -106,6 +107,36 @@ def _fallback_normal(
     return torch.tensor(direction, dtype=dtype, device=device)
 
 
+def _validate_finite_physics(physics: AgentState) -> None:
+    """Validate all continuous physics fields with one normal-path reduction.
+
+    The fallback checks retain the original field-specific exception text.
+    """
+    names = (
+        "position",
+        "velocity",
+        "angle",
+        "angular_velocity",
+        "energy",
+    )
+    values = tuple(getattr(physics, name) for name in names)
+
+    # These fields have different shapes. Flattening and concatenating them
+    # permits one finite kernel and one reduction instead of five separate
+    # finite checks and reductions.
+    combined = torch.cat(tuple(value.reshape(-1) for value in values))
+    if bool(torch.isfinite(combined).all()):
+        return
+
+    # This path is reached only for invalid input. Identify the offending
+    # field without changing the public field-specific error contract.
+    for name, value in zip(names, values):
+        if not bool(torch.isfinite(value).all()):
+            raise ValueError(
+                f"physics.{name} must contain only finite values"
+            )
+
+
 def resolve_static_obstacles(
     physics: AgentState,
     world: WorldState,
@@ -199,16 +230,7 @@ def resolve_static_obstacles(
     radius = float(represented_radius.item())
 
     # Validate the input state without modifying it.
-    for name in (
-        "position",
-        "velocity",
-        "angle",
-        "angular_velocity",
-        "energy",
-    ):
-        value = getattr(physics, name)
-        if not torch.isfinite(value).all():
-            raise ValueError(f"physics.{name} must contain only finite values")
+    _validate_finite_physics(physics)
 
     batch_shape = position.shape[:-1]
     flat_position = position.reshape(-1, 2).clone()
@@ -271,6 +293,8 @@ def resolve_static_obstacles(
                 delta, dim=-1, keepdim=True
             )
 
+            # Position may have changed at an earlier obstacle in this
+            # ordered pass, so tolerance is evaluated at this exact point.
             tau = _tolerance(flat_position, radius, layout_scale)
 
             # Inclusive contact. Dead agents do not participate.
@@ -323,22 +347,31 @@ def resolve_static_obstacles(
         if device.type == "cpu" and not bool(pass_changed.any()):
             break
 
+    # Final residual checks do not modify positions. Therefore their
+    # tolerance is invariant across the entire obstacle loop.
+    residual_tolerance = _tolerance(
+        flat_position,
+        radius,
+        layout_scale,
+    )
+
     # Final residual check. Contact and unresolved are intentionally distinct.
     for obstacle_index in range(centers.shape[0]):
         delta = flat_position - centers[obstacle_index]
         distance = torch.linalg.vector_norm(
             delta, dim=-1, keepdim=True
         )
-        tau = _tolerance(flat_position, radius, layout_scale)
 
         residual_penetration = (
-            distance < combined_radii[obstacle_index] - tau
+            distance
+            < combined_radii[obstacle_index] - residual_tolerance
         ) & flat_alive
         unresolved |= residual_penetration
 
         # Include any final contact not already observed during a pass.
         contact |= (
-            distance <= combined_radii[obstacle_index] + tau
+            distance
+            <= combined_radii[obstacle_index] + residual_tolerance
         ) & flat_alive
 
     # Construct fresh physics storage. Non-resolved physical fields remain
