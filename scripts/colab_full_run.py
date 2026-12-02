@@ -566,7 +566,7 @@ def main():
 
         run_all_stages(
             repo_root=REPO_ROOT,
-            drive_root=RUN_ROOT,
+            run_root=RUN_ROOT,
             max_steps=MAX_STEPS,
         )
 
