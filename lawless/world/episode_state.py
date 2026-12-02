@@ -1,3 +1,4 @@
+
 """Per-agent episode state composed over a shared generated layout.
 
 This module owns per-agent physical, embodiment, spawn-assignment, and
@@ -63,9 +64,8 @@ def _validate_layout_and_config(
             "objective_config.core_count must match generated_world.core_positions"
         )
 
-    # The config validator has already rejected strings, bools, non-finite
-    # values, and non-positive radii. Compare the radius after representation
-    # in the layout dtype, as that is the physical value used by the layout.
+    # Compare the radius after representation in the layout dtype, as that
+    # is the physical value used by the layout.
     configured_radius = torch.tensor(
         embodiment_config.agent_radius_m,
         dtype=positions.dtype,
@@ -175,11 +175,34 @@ class AgentEpisodeState:
         if self.objectives.core_count != self.generated_world.core_positions.shape[0]:
             raise ValueError("objective core_count must match the generated layout")
 
-        # This composition owns its per-agent tensors. The shared layout is
-        # intentionally not cloned or reconstructed.
+        # The public constructor takes ownership by copying every per-agent
+        # tensor-bearing component. Internal transitions use _from_owned_parts
+        # after their component operations have already established ownership.
         object.__setattr__(self, "spawn_indices", self.spawn_indices.clone())
         object.__setattr__(self, "embodiment", self.embodiment.clone())
         object.__setattr__(self, "objectives", self.objectives.clone())
+
+    @classmethod
+    def _from_owned_parts(
+        cls,
+        generated_world: GeneratedWorld,
+        spawn_indices: Tensor,
+        embodiment: AgentEmbodimentState,
+        objectives: AgentCoreCollectionState,
+    ) -> "AgentEpisodeState":
+        """Compose components whose ownership and invariants are established.
+
+        This private path avoids repeating episode-level validation and
+        cloning components that were freshly produced by validated component
+        operations. The spawn assignment is always copied because it is
+        retained unchanged across transitions.
+        """
+        instance = object.__new__(cls)
+        object.__setattr__(instance, "generated_world", generated_world)
+        object.__setattr__(instance, "spawn_indices", spawn_indices.clone())
+        object.__setattr__(instance, "embodiment", embodiment)
+        object.__setattr__(instance, "objectives", objectives)
+        return instance
 
     @property
     def batch_shape(self) -> tuple[int, ...]:
@@ -260,11 +283,11 @@ class AgentEpisodeState:
             device=device,
         )
 
-        return cls(
-            generated_world=generated_world,
-            spawn_indices=spawn_indices,
-            embodiment=embodiment,
-            objectives=objectives,
+        return cls._from_owned_parts(
+            generated_world,
+            spawn_indices,
+            embodiment,
+            objectives,
         )
 
     @classmethod
@@ -293,11 +316,11 @@ class AgentEpisodeState:
 
     def clone(self) -> "AgentEpisodeState":
         """Return independent per-agent storage while sharing the layout."""
-        return AgentEpisodeState(
-            generated_world=self.generated_world,
-            spawn_indices=self.spawn_indices,
-            embodiment=self.embodiment,
-            objectives=self.objectives,
+        return self._from_owned_parts(
+            self.generated_world,
+            self.spawn_indices,
+            self.embodiment.clone(),
+            self.objectives.clone(),
         )
 
     def replace_physics(self, next_physics: AgentState) -> "AgentEpisodeState":
@@ -307,11 +330,11 @@ class AgentEpisodeState:
         AgentEmbodimentState.replace_physics.
         """
         next_embodiment = self.embodiment.replace_physics(next_physics)
-        return AgentEpisodeState(
-            generated_world=self.generated_world,
-            spawn_indices=self.spawn_indices,
-            embodiment=next_embodiment,
-            objectives=self.objectives,
+        return self._from_owned_parts(
+            self.generated_world,
+            self.spawn_indices,
+            next_embodiment,
+            self.objectives.clone(),
         )
 
     def record_transition_measurements(
@@ -325,11 +348,11 @@ class AgentEpisodeState:
             applied_actions=applied_actions,
             measured_acceleration=measured_acceleration,
         )
-        return AgentEpisodeState(
-            generated_world=self.generated_world,
-            spawn_indices=self.spawn_indices,
-            embodiment=next_embodiment,
-            objectives=self.objectives,
+        return self._from_owned_parts(
+            self.generated_world,
+            self.spawn_indices,
+            next_embodiment,
+            self.objectives.clone(),
         )
 
     def mark_collected(
@@ -342,11 +365,11 @@ class AgentEpisodeState:
             agent_indices,
             core_indices,
         )
-        next_state = AgentEpisodeState(
-            generated_world=self.generated_world,
-            spawn_indices=self.spawn_indices,
-            embodiment=self.embodiment,
-            objectives=next_objectives,
+        next_state = self._from_owned_parts(
+            self.generated_world,
+            self.spawn_indices,
+            self.embodiment.clone(),
+            next_objectives,
         )
         return next_state, newly_collected
 
@@ -361,11 +384,11 @@ class AgentEpisodeState:
             extracted=extracted,
             failed=failed,
         )
-        return AgentEpisodeState(
-            generated_world=self.generated_world,
-            spawn_indices=self.spawn_indices,
-            embodiment=next_embodiment,
-            objectives=self.objectives,
+        return self._from_owned_parts(
+            self.generated_world,
+            self.spawn_indices,
+            next_embodiment,
+            self.objectives.clone(),
         )
 
     def mark_extracted(self, mask: Tensor) -> "AgentEpisodeState":
