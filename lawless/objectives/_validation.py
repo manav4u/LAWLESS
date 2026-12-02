@@ -1,3 +1,4 @@
+
 """Shared validation for objective interactions."""
 
 from __future__ import annotations
@@ -9,10 +10,10 @@ import torch
 from torch import Tensor
 
 from lawless.physics.constants import PhysicsConfig
+from lawless.physics.state import AgentState
 from lawless.world.collision import CollisionResolution
 from lawless.world.config import ObjectiveConfig
 from lawless.world.episode_state import AgentEpisodeState
-from lawless.physics.state import AgentState
 
 
 def _validate_mask(
@@ -120,18 +121,30 @@ def _validate_agent_state_tensors(
     if physics.alive.dtype != torch.bool:
         raise TypeError(f"{name}.alive must have torch.bool dtype")
 
-    for field_name in (
+    continuous_fields = (
         "position",
         "velocity",
         "angle",
         "angular_velocity",
         "energy",
-    ):
-        value = getattr(physics, field_name)
-        if not bool(torch.isfinite(value).all().item()):
-            raise ValueError(
-                f"{name}.{field_name} must contain only finite values"
-            )
+    )
+
+    # One device reduction and host synchronization on the valid path.
+    finite_fields = torch.stack(
+        [
+            torch.isfinite(getattr(physics, field_name)).all()
+            for field_name in continuous_fields
+        ]
+    )
+    if not bool(finite_fields.all().item()):
+        # Preserve field-specific errors on the exceptional path.
+        for field_name in continuous_fields:
+            if not bool(
+                torch.isfinite(getattr(physics, field_name)).all().item()
+            ):
+                raise ValueError(
+                    f"{name}.{field_name} must contain only finite values"
+                )
 
 
 def _validate_episode_and_resolution(
@@ -289,9 +302,11 @@ def _positive_scalar_in_dtype(
             f"{name} cannot be represented in {dtype}"
         ) from exc
 
-    if not bool(torch.isfinite(represented).item()):
-        raise ValueError(f"{name} is not finite in {dtype}")
-    if not bool((represented > 0).item()):
+    # Combine the normal-path scalar checks into one host synchronization.
+    valid = torch.isfinite(represented) & (represented > 0)
+    if not bool(valid.item()):
+        if not bool(torch.isfinite(represented).item()):
+            raise ValueError(f"{name} is not finite in {dtype}")
         raise ValueError(f"{name} is not positive in {dtype}")
 
     return represented
@@ -334,9 +349,18 @@ def _validate_input_energy(
 ) -> None:
     """Require finite input energy in the inclusive interval [0, max_energy]."""
 
-    if not bool(torch.isfinite(energy).all().item()):
-        raise ValueError("input physics.energy must be finite")
-    if bool((energy < 0).any().item()):
-        raise ValueError("input physics.energy must be nonnegative")
-    if bool((energy > max_energy).any().item()):
+    # Batch the three reductions into one normal-path synchronization.
+    invalid = torch.stack(
+        (
+            ~torch.isfinite(energy).all(),
+            (energy < 0).any(),
+            (energy > max_energy).any(),
+        )
+    )
+    if bool(invalid.any().item()):
+        # Keep the original validation/error precedence on invalid input.
+        if bool(invalid[0].item()):
+            raise ValueError("input physics.energy must be finite")
+        if bool(invalid[1].item()):
+            raise ValueError("input physics.energy must be nonnegative")
         raise ValueError("input physics.energy must not exceed max_energy")
