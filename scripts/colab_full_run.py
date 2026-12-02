@@ -1,6 +1,5 @@
 from pathlib import Path
 import base64
-import os
 import shutil
 import subprocess
 import sys
@@ -43,15 +42,25 @@ def git_output(*args, cwd):
     ).strip()
 
 
+def git_ref_exists(ref, *, cwd):
+    result = subprocess.run(
+        ["git", "show-ref", "--verify", "--quiet", ref],
+        cwd=cwd,
+    )
+    return result.returncode == 0
+
+
 def get_optional_github_token():
     try:
         from google.colab import userdata
+
         token = userdata.get("GITHUB_TOKEN")
         return token.strip() if token else None
     except Exception as exc:
         print(
             "GITHUB_TOKEN unavailable; remote pushes will be skipped. "
-            f"Local checkpoints remain enabled ({type(exc).__name__}).",
+            f"Local checkpoints remain enabled "
+            f"({type(exc).__name__}).",
             flush=True,
         )
         return None
@@ -96,64 +105,123 @@ class GitPersistence:
             check=check,
         )
 
+    def has_origin(self):
+        result = subprocess.run(
+            ["git", "remote", "get-url", "origin"],
+            cwd=PERSIST_REPO,
+            text=True,
+            capture_output=True,
+        )
+        return result.returncode == 0
+
     def initialize(self):
         PERSIST_REPO.mkdir(parents=True, exist_ok=True)
 
         if not (PERSIST_REPO / ".git").is_dir():
             run(["git", "init", str(PERSIST_REPO)])
 
-        if not git_output(
-            "remote",
-            "get-url",
-            "origin",
-            cwd=PERSIST_REPO,
-        ) if self.has_origin() else False:
-            pass
+        if self.has_origin():
+            existing_origin = git_output(
+                "remote",
+                "get-url",
+                "origin",
+                cwd=PERSIST_REPO,
+            ).rstrip("/").lower()
 
-        if not self.has_origin():
+            expected_origin = REPO_URL.rstrip("/").lower()
+
+            if existing_origin != expected_origin:
+                raise RuntimeError(
+                    "Persistence checkout has an unexpected origin: "
+                    f"{existing_origin}"
+                )
+        else:
             run(
                 ["git", "remote", "add", "origin", REPO_URL],
                 cwd=PERSIST_REPO,
             )
 
-        # Fetch the run branch without requiring credentials.
+        local_ref = f"refs/heads/{PERSIST_BRANCH}"
+        remote_ref = f"refs/remotes/origin/{PERSIST_BRANCH}"
+
+        # A missing remote branch is an expected first-run condition.
         fetch = run(
             [
                 "git",
                 "fetch",
                 "--depth=1",
                 "origin",
-                f"refs/heads/{PERSIST_BRANCH}:"
-                f"refs/remotes/origin/{PERSIST_BRANCH}",
+                f"+refs/heads/{PERSIST_BRANCH}:{remote_ref}",
             ],
             cwd=PERSIST_REPO,
             check=False,
         )
 
-        if fetch.returncode == 0:
+        remote_exists = git_ref_exists(
+            remote_ref,
+            cwd=PERSIST_REPO,
+        )
+        local_exists = git_ref_exists(
+            local_ref,
+            cwd=PERSIST_REPO,
+        )
+
+        if local_exists:
+            # Same-VM reruns land here. Preserve the local branch and its
+            # commits rather than trying to create it again as an orphan.
+            run(
+                ["git", "checkout", PERSIST_BRANCH],
+                cwd=PERSIST_REPO,
+            )
+
+            print(
+                f"Using existing local persistence branch: "
+                f"{PERSIST_BRANCH}",
+                flush=True,
+            )
+
+            if remote_exists:
+                print(
+                    "Remote persistence branch also exists; retaining "
+                    "the local branch as the recovery source.",
+                    flush=True,
+                )
+
+        elif remote_exists:
+            # New VM with an existing remote persistence branch.
             run(
                 [
                     "git",
                     "checkout",
-                    "-B",
+                    "-b",
                     PERSIST_BRANCH,
-                    f"refs/remotes/origin/{PERSIST_BRANCH}",
+                    "--track",
+                    remote_ref,
                 ],
                 cwd=PERSIST_REPO,
             )
+
             print(
-                f"Found remote persistence branch: {PERSIST_BRANCH}",
+                f"Restored persistence branch from origin/{PERSIST_BRANCH}.",
                 flush=True,
             )
+
         else:
+            # First-ever run: neither local nor remote branch exists.
             run(
                 ["git", "checkout", "--orphan", PERSIST_BRANCH],
                 cwd=PERSIST_REPO,
             )
+
             print(
-                f"No existing {PERSIST_BRANCH} branch; "
-                "a new persistence branch will be created if a token "
-                "is available.",
+                f"Created new orphan persistence branch: {PERSIST_BRANCH}",
+                flush=True,
+            )
+
+        if fetch.returncode != 0 and not remote_exists:
+            print(
+                "No remote persistence branch was available; "
+                "continuing with the local persistence branch.",
                 flush=True,
             )
 
@@ -173,15 +241,6 @@ class GitPersistence:
 
         self.ready = True
 
-    def has_origin(self):
-        result = subprocess.run(
-            ["git", "remote", "get-url", "origin"],
-            cwd=PERSIST_REPO,
-            text=True,
-            capture_output=True,
-        )
-        return result.returncode == 0
-
     def restore_missing_files(self):
         """Restore remote artifacts without overwriting local files."""
         remote_run = PERSIST_REPO / "c19-run"
@@ -194,7 +253,6 @@ class GitPersistence:
             return
 
         RUN_ROOT.mkdir(parents=True, exist_ok=True)
-
         restored = 0
 
         for source in remote_run.rglob("*"):
@@ -254,10 +312,12 @@ class GitPersistence:
                     cwd=PERSIST_REPO,
                 )
 
-                changed = subprocess.run(
-                    ["git", "diff", "--cached", "--quiet"],
-                    cwd=PERSIST_REPO,
-                ).returncode != 0
+                changed = (
+                    subprocess.run(
+                        ["git", "diff", "--cached", "--quiet"],
+                        cwd=PERSIST_REPO,
+                    ).returncode != 0
+                )
 
                 if not changed:
                     self.last_sync = time.monotonic()
@@ -344,7 +404,9 @@ def pin_repository_to_run_commit():
     marker = RUN_ROOT / ".checkout_commit"
 
     if marker.is_file():
-        recorded_commit = marker.read_text(encoding="utf-8").strip()
+        recorded_commit = marker.read_text(
+            encoding="utf-8"
+        ).strip()
 
         if recorded_commit:
             print(
@@ -364,7 +426,11 @@ def pin_repository_to_run_commit():
                     cwd=REPO_ROOT,
                 )
 
-                actual = git_output("rev-parse", "HEAD", cwd=REPO_ROOT)
+                actual = git_output(
+                    "rev-parse",
+                    "HEAD",
+                    cwd=REPO_ROOT,
+                )
 
                 if actual != recorded_commit:
                     raise RuntimeError(
@@ -390,10 +456,16 @@ def pin_repository_to_run_commit():
         cwd=REPO_ROOT,
     )
 
-    actual = git_output("rev-parse", "HEAD", cwd=REPO_ROOT)
+    actual = git_output(
+        "rev-parse",
+        "HEAD",
+        cwd=REPO_ROOT,
+    )
 
     if actual != resolved:
-        raise RuntimeError("Branch-head checkout verification failed.")
+        raise RuntimeError(
+            "Branch-head checkout verification failed."
+        )
 
     RUN_ROOT.mkdir(parents=True, exist_ok=True)
     marker.write_text(actual + "\n", encoding="utf-8")
@@ -456,7 +528,7 @@ def install_episode_throughput_reporter():
 
 def main():
     try:
-        from google.colab import drive  # noqa: F401
+        from google.colab import userdata  # noqa: F401
     except ImportError as exc:
         raise RuntimeError(
             "This driver must be run inside Google Colab."
@@ -503,8 +575,6 @@ def main():
             ]
         )
 
-    # Initialize remote persistence and recover missing local artifacts
-    # before selecting the commit for this run.
     persistence.initialize()
     persistence.restore_missing_files()
 
@@ -522,10 +592,19 @@ def main():
 
     print(f"Repository: {REPO_URL}", flush=True)
     print(f"Branch: {BRANCH}", flush=True)
-    print(f"Resolved checkout commit: {resolved_commit}", flush=True)
+    print(
+        f"Resolved checkout commit: {resolved_commit}",
+        flush=True,
+    )
     print(f"Verified runner: {required_file}", flush=True)
-    print(f"Local checkpoint directory: {RUN_ROOT}", flush=True)
-    print(f"Remote persistence branch: {PERSIST_BRANCH}", flush=True)
+    print(
+        f"Local checkpoint directory: {RUN_ROOT}",
+        flush=True,
+    )
+    print(
+        f"Remote persistence branch: {PERSIST_BRANCH}",
+        flush=True,
+    )
     print(
         f"Remote persistence enabled: {bool(token)}",
         flush=True,
@@ -570,7 +649,10 @@ def main():
             max_steps=MAX_STEPS,
         )
 
-        print("C19 stage runner completed.", flush=True)
+        print(
+            "C19 stage runner completed.",
+            flush=True,
+        )
 
     finally:
         stop_event.set()
