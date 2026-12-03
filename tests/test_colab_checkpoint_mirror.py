@@ -1040,3 +1040,53 @@ def test_checkpoint_hook_mirrors_generation_batch_materialization(
         )
     finally:
         comparison_orchestrator.atomic_write_checkpoint = original
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "optimizer",
+        "status",
+        "error",
+        "fitnesses",
+        "best_vector",
+        "best_fitness",
+        "heldout_score",
+        "heldout_results",
+    ],
+)
+def test_candidate_batch_materialization_rejects_other_state_changes(
+    mutation,
+):
+    earlier = _batch_transition_payload()
+    later = _materialize_test_batch(earlier)
+
+    ga = later["methods"]["GA"]
+
+    if mutation == "optimizer":
+        ga["optimizer"] = "different-optimizer"
+    elif mutation == "status":
+        ga["status"] = "failed"
+    elif mutation == "error":
+        ga["error"] = "unrelated failure"
+    elif mutation == "fitnesses":
+        ga["fitnesses"] = [1.0]
+    elif mutation == "best_vector":
+        ga["best_vector"] = [1.0, 2.0]
+    elif mutation == "best_fitness":
+        ga["best_fitness"] = 1.0
+    elif mutation == "heldout_score":
+        ga["heldout_score"] = 1.0
+    elif mutation == "heldout_results":
+        ga["heldout_results"] = [{"unexpected": True}]
+
+    assert _checkpoint_relation(later, earlier) == "conflict"
+
+
+def test_candidate_batch_materialization_rejects_wrong_population():
+    earlier = _batch_transition_payload()
+    later = _materialize_test_batch(earlier)
+
+    later["methods"]["GA"]["candidate_vectors"].pop()
+
+    assert _checkpoint_relation(later, earlier) == "conflict"
