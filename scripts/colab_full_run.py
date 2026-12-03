@@ -95,7 +95,6 @@ def _checkpoint_progress(method_state):
 
     generation = method_state.get("generation")
     candidate_index = method_state.get("candidate_index")
-    status = method_state.get("status")
 
     if (
         type(generation) is not int
@@ -105,20 +104,23 @@ def _checkpoint_progress(method_state):
     ):
         raise ValueError("Invalid checkpoint method progress")
 
-    # A failed method is not safely orderable against a running or completed
-    # method. The only safe comparison is exact equality of its full state.
+    status = method_state.get("status")
     if status == "failed":
         return None
 
-    status_rank = {
-        "running": 0,
-        "completed": 1,
-    }.get(status)
-
-    if status_rank is None:
+    status_ranks = {
+        "pending": 0,
+        "running": 1,
+        "completed": 2,
+    }
+    if status not in status_ranks:
         raise ValueError("Unknown checkpoint method status")
 
-    return generation, candidate_index, status_rank
+    return (
+        method_state["generation"],
+        method_state["candidate_index"],
+        status_ranks[status],
+    )
 
 
 def _valid_checkpoint_receipts(receipts, methods):
