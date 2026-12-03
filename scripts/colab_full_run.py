@@ -625,6 +625,10 @@ class DriveCheckpointMirror:
         )
         return restored
 
+class GitPersistence:
+    """Optional GitHub persistence for local C19 run artifacts."""
+
+
     def __init__(self, token):
         self.token = token
         self.auth_header = make_auth_header(token)
