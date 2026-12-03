@@ -930,3 +930,113 @@ def test_recovery_second_write_failure_preserves_original_backups(
         repaired_local["methods"]["GA"]["candidate_vectors"]
         == local["methods"]["GA"]["candidate_vectors"]
     )
+
+
+def _batch_transition_payload():
+    payload = _payload()
+    ga = payload["methods"]["GA"]
+    ga.update({
+        "candidate_vectors": None,
+        "fitnesses": [],
+        "best_vector": None,
+        "best_fitness": None,
+        "heldout_score": None,
+        "heldout_results": [],
+        "error": None,
+    })
+    return payload
+
+
+def _materialize_test_batch(payload):
+    payload = deepcopy(payload)
+    payload["methods"]["GA"]["candidate_vectors"] = [
+        {
+            "__type__": "tensor",
+            "dtype": "float32",
+            "shape": [2],
+            "data": [float(index), float(index) + 0.5],
+        }
+        for index in range(payload["schedule"]["population"])
+    ]
+    return payload
+
+
+def test_candidate_batch_materialization_is_local_ahead():
+    earlier = _batch_transition_payload()
+    later = _materialize_test_batch(earlier)
+
+    assert _checkpoint_relation(later, earlier) == "local_ahead"
+    assert _checkpoint_relation(earlier, later) == "drive_ahead"
+
+
+def test_candidate_batch_materialization_rejects_nonempty_old_fitnesses():
+    earlier = _batch_transition_payload()
+    earlier["methods"]["GA"]["fitnesses"] = [1.0]
+    later = _materialize_test_batch(earlier)
+
+    assert _checkpoint_relation(later, earlier) == "conflict"
+
+
+def test_different_materialized_candidate_batches_are_conflict():
+    earlier = _batch_transition_payload()
+    local = _materialize_test_batch(earlier)
+    drive = _materialize_test_batch(earlier)
+
+    drive["methods"]["GA"]["candidate_vectors"][0]["data"][0] = 999.0
+
+    assert _checkpoint_relation(local, drive) == "conflict"
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("candidate_index", 1),
+        ("generation", 1),
+    ],
+)
+def test_existing_progress_ordering_is_preserved_for_batch_states(
+    field,
+    value,
+):
+    earlier = _batch_transition_payload()
+    later = _materialize_test_batch(earlier)
+    later["methods"]["GA"][field] = value
+
+    assert _checkpoint_relation(later, earlier) == "local_ahead"
+
+
+def test_checkpoint_hook_mirrors_generation_batch_materialization(
+    tmp_path,
+    monkeypatch,
+):
+    from lawless.optimization import comparison_orchestrator
+    from scripts.colab_full_run import install_drive_checkpoint_hook
+
+    module, mirror, local_root, drive_root = _make_mirror(
+        tmp_path,
+        monkeypatch,
+    )
+
+    drive_payload = _batch_transition_payload()
+    drive_path = _write_stage_checkpoint(
+        drive_root,
+        "S1",
+        drive_payload,
+    )
+
+    local_path = (
+        local_root / "S1" / "evidence" / "checkpoint.json"
+    )
+    new_payload = _materialize_test_batch(drive_payload)
+
+    original = comparison_orchestrator.atomic_write_checkpoint
+
+    try:
+        install_drive_checkpoint_hook(mirror)
+
+        comparison_orchestrator.atomic_write_checkpoint(
+            local_path,
+            new_payload,
+        )
+    finally:
+        comparison_orchestrator.atomic_write_checkpoint = original

@@ -316,6 +316,63 @@ def recover_c19_ga_generation16(
     }
 
 
+def _candidate_batch_materialized(older_state, newer_state, schedule):
+    """
+    Return True only for the exact transition from an unmaterialized
+    generation to its newly materialized candidate batch.
+
+    All method fields other than candidate_vectors must be identical.
+    This does not order two different candidate batches.
+    """
+    from copy import deepcopy
+    from lawless.optimization.pilot_recovery import canonical_bytes
+
+    if not isinstance(older_state, dict) or not isinstance(
+        newer_state, dict
+    ):
+        return False
+
+    if not isinstance(schedule, dict):
+        return False
+
+    population = schedule.get("population")
+    if type(population) is not int or population <= 0:
+        return False
+
+    # This is only the initial batch-materialization transition.
+    if (
+        older_state.get("status") != "running"
+        or newer_state.get("status") != "running"
+        or older_state.get("error") is not None
+        or newer_state.get("error") is not None
+        or older_state.get("generation") != newer_state.get("generation")
+        or type(older_state.get("generation")) is not int
+        or older_state.get("candidate_index") != 0
+        or newer_state.get("candidate_index") != 0
+        or older_state.get("fitnesses") != []
+        or newer_state.get("fitnesses") != []
+        or older_state.get("candidate_vectors") is not None
+    ):
+        return False
+
+    candidates = newer_state.get("candidate_vectors")
+    if not isinstance(candidates, list) or len(candidates) != population:
+        return False
+
+    # Compare the complete method states after removing only the one
+    # field whose transition this predicate is designed to recognize.
+    older_normalized = deepcopy(older_state)
+    newer_normalized = deepcopy(newer_state)
+
+    older_normalized["candidate_vectors"] = None
+    newer_normalized["candidate_vectors"] = None
+
+    return (
+        canonical_bytes(older_normalized)
+        == canonical_bytes(newer_normalized)
+    )
+
+
 def _checkpoint_relation(local_payload, drive_payload):
     """
     Compare two validated checkpoint payloads.
@@ -390,9 +447,24 @@ def _checkpoint_relation(local_payload, drive_payload):
         elif drive_progress < local_progress:
             local_ahead = True
         elif canonical_bytes(local_state) != canonical_bytes(drive_state):
-            # Same generation/candidate/status but different optimizer,
-            # candidate, fitness, or result state is not safely orderable.
-            return "conflict"
+            # Equal progress can still represent the one legitimate
+            # generation-start transition: candidate batch materialization.
+            if _candidate_batch_materialized(
+                drive_state,
+                local_state,
+                local_payload.get("schedule"),
+            ):
+                local_ahead = True
+            elif _candidate_batch_materialized(
+                local_state,
+                drive_state,
+                drive_payload.get("schedule"),
+            ):
+                drive_ahead = True
+            else:
+                # Same generation/candidate/status but a difference
+                # other than exact batch materialization is a conflict.
+                return "conflict"
 
         if local_ahead and drive_ahead:
             return "conflict"
