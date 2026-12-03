@@ -619,3 +619,314 @@ def test_connect_mount_failure_is_fatal(
 
     with pytest.raises(RuntimeError, match="Refusing to start or resume"):
         mirror.connect(tmp_path)
+
+def _valid_c19_generation16_payload():
+    """Build a valid checkpoint payload for the approved recovery case."""
+    payload = _payload(
+        receipts=[_receipt(seed) for seed in range(480)],
+        generation=16,
+        candidate_index=0,
+        status="running",
+        optimizer={
+            "kind": "test-optimizer",
+            "generation": 16,
+            "mean": [0.1, 0.2],
+            "sigma": 0.5,
+        },
+    )
+
+    payload["schedule"] = {
+        "methods": ["GA"],
+        "generations": 56,
+        "population": 10,
+    }
+
+    payload["methods"]["GA"].update({
+        "candidate_vectors": None,
+        "fitnesses": [],
+        "best_vector": None,
+        "best_fitness": None,
+        "heldout_score": None,
+        "heldout_results": [],
+        "error": None,
+    })
+
+    return payload
+
+
+def _ten_valid_encoded_candidates():
+    """Return ten candidates in the orchestrator's encoded tensor format."""
+    return [
+        {
+            "__type__": "tensor",
+            "dtype": "float32",
+            "shape": [2],
+            "data": [float(index), float(index) + 0.5],
+        }
+        for index in range(10)
+    ]
+
+
+def _recovery_test_checkpoints():
+    """Return the exact approved local-failed / Drive-running pair."""
+    drive = _valid_c19_generation16_payload()
+    local = deepcopy(drive)
+
+    local["methods"]["GA"]["candidate_vectors"] = (
+        _ten_valid_encoded_candidates()
+    )
+    local["methods"]["GA"]["status"] = "failed"
+    local["methods"]["GA"]["error"] = (
+        "RuntimeError: Local and Drive checkpoints conflict; "
+        "neither was overwritten: S1/evidence/checkpoint.json"
+    )
+
+    return local, drive
+
+
+def _write_recovery_test_files(tmp_path, local=None, drive=None):
+    """Write a valid local/Drive checkpoint pair and return all paths."""
+    import importlib
+
+    module = importlib.import_module("scripts.colab_full_run")
+
+    if local is None or drive is None:
+        local, drive = _recovery_test_checkpoints()
+
+    local_path = tmp_path / "local" / "checkpoint.json"
+    drive_path = tmp_path / "drive" / "checkpoint.json"
+    local_backup = tmp_path / "archive" / "local-original.json"
+    drive_backup = tmp_path / "archive" / "drive-original.json"
+
+    local_path.parent.mkdir(parents=True, exist_ok=True)
+    drive_path.parent.mkdir(parents=True, exist_ok=True)
+
+    module.atomic_write_checkpoint(local_path, local)
+    module.atomic_write_checkpoint(drive_path, drive)
+
+    return local_path, drive_path, local_backup, drive_backup
+
+
+def _run_recovery_with_payloads(tmp_path, local, drive):
+    """Run the recovery helper against supplied payloads."""
+    import importlib
+
+    module = importlib.import_module("scripts.colab_full_run")
+
+    paths = _write_recovery_test_files(
+        tmp_path,
+        local=local,
+        drive=drive,
+    )
+
+    return module.recover_c19_ga_generation16(*paths)
+
+
+def test_recover_c19_ga_generation16_preserves_candidates_and_receipts(
+    tmp_path,
+):
+    import importlib
+
+    from lawless.optimization.pilot_recovery import read_checkpoint
+
+    module = importlib.import_module("scripts.colab_full_run")
+
+    local, drive = _recovery_test_checkpoints()
+    local_path, drive_path, local_backup, drive_backup = (
+        _write_recovery_test_files(tmp_path, local, drive)
+    )
+
+    result = module.recover_c19_ga_generation16(
+        local_path,
+        drive_path,
+        local_backup,
+        drive_backup,
+    )
+
+    recovered_local = read_checkpoint(local_path)
+    recovered_drive = read_checkpoint(drive_path)
+
+    assert recovered_local == recovered_drive
+    assert local_path.read_bytes() == drive_path.read_bytes()
+
+    ga = recovered_local["methods"]["GA"]
+    assert ga["status"] == "running"
+    assert ga["error"] is None
+    assert ga["candidate_vectors"] == (
+        local["methods"]["GA"]["candidate_vectors"]
+    )
+    assert ga["candidate_index"] == 0
+    assert ga["fitnesses"] == []
+    assert ga["generation"] == 16
+
+    assert recovered_local["receipts"] == local["receipts"]
+    assert len(recovered_local["receipts"]) == 480
+    assert len(ga["candidate_vectors"]) == 10
+
+    assert result["receipts"] == 480
+    assert result["candidates"] == 10
+
+    # The two pre-recovery originals remain valid and unchanged.
+    assert read_checkpoint(local_backup) == local
+    assert read_checkpoint(drive_backup) == drive
+
+
+def test_recovery_rejects_unrelated_ga_error(tmp_path):
+    local, drive = _recovery_test_checkpoints()
+    local["methods"]["GA"]["error"] = (
+        "RuntimeError: candidate evaluation failed"
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="differences exceed",
+    ):
+        _run_recovery_with_payloads(tmp_path, local, drive)
+
+
+def test_recovery_rejects_optimizer_difference(tmp_path):
+    local, drive = _recovery_test_checkpoints()
+    local["methods"]["GA"]["optimizer"]["generation"] = 15
+
+    with pytest.raises(
+        RuntimeError,
+        match="differences exceed",
+    ):
+        _run_recovery_with_payloads(tmp_path, local, drive)
+
+
+def test_recovery_rejects_receipt_difference(tmp_path):
+    local, drive = _recovery_test_checkpoints()
+    local["receipts"].pop()
+
+    with pytest.raises(
+        RuntimeError,
+        match="differences exceed",
+    ):
+        _run_recovery_with_payloads(tmp_path, local, drive)
+
+
+def test_recovery_rejects_wrong_candidate_count(tmp_path):
+    local, drive = _recovery_test_checkpoints()
+    local["methods"]["GA"]["candidate_vectors"].pop()
+
+    with pytest.raises(
+        RuntimeError,
+        match="wrong population",
+    ):
+        _run_recovery_with_payloads(tmp_path, local, drive)
+
+
+def test_recovery_rejects_missing_candidate_batch(tmp_path):
+    local, drive = _recovery_test_checkpoints()
+    local["methods"]["GA"]["candidate_vectors"] = None
+
+    with pytest.raises(
+        RuntimeError,
+        match="candidate batch is not a list",
+    ):
+        _run_recovery_with_payloads(tmp_path, local, drive)
+
+
+def test_recovery_rejects_corrupt_drive_envelope(tmp_path):
+    import importlib
+
+    module = importlib.import_module("scripts.colab_full_run")
+
+    paths = _write_recovery_test_files(tmp_path)
+    local_path, drive_path, local_backup, drive_backup = paths
+
+    drive_path.write_text("corrupt", encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        module.recover_c19_ga_generation16(
+            local_path,
+            drive_path,
+            local_backup,
+            drive_backup,
+        )
+
+    assert not local_backup.exists()
+    assert not drive_backup.exists()
+
+
+def test_recovery_refuses_existing_backup(tmp_path):
+    import importlib
+
+    module = importlib.import_module("scripts.colab_full_run")
+
+    paths = _write_recovery_test_files(tmp_path)
+    local_path, drive_path, local_backup, drive_backup = paths
+
+    local_backup.parent.mkdir(parents=True, exist_ok=True)
+    local_backup.write_text("preserve me", encoding="utf-8")
+
+    with pytest.raises(FileExistsError):
+        module.recover_c19_ga_generation16(
+            local_path,
+            drive_path,
+            local_backup,
+            drive_backup,
+        )
+
+    assert local_backup.read_text(encoding="utf-8") == "preserve me"
+
+
+def test_recovery_second_write_failure_preserves_original_backups(
+    tmp_path,
+    monkeypatch,
+):
+    import importlib
+
+    from lawless.optimization.pilot_recovery import read_checkpoint
+
+    module = importlib.import_module("scripts.colab_full_run")
+
+    local, drive = _recovery_test_checkpoints()
+    paths = _write_recovery_test_files(tmp_path, local, drive)
+
+    local_path, drive_path, local_backup, drive_backup = paths
+    original_drive_bytes = drive_path.read_bytes()
+
+    real_atomic_write = module.atomic_write_checkpoint
+    calls = {"count": 0}
+
+    def fail_on_second_write(path, payload):
+        calls["count"] += 1
+
+        if calls["count"] == 2:
+            raise OSError("simulated Drive write failure")
+
+        return real_atomic_write(path, payload)
+
+    monkeypatch.setattr(
+        module,
+        "atomic_write_checkpoint",
+        fail_on_second_write,
+    )
+
+    with pytest.raises(
+        OSError,
+        match="simulated Drive write failure",
+    ):
+        module.recover_c19_ga_generation16(*paths)
+
+    assert calls["count"] == 2
+
+    # Both originals were preserved and remain readable.
+    assert read_checkpoint(local_backup) == local
+    assert read_checkpoint(drive_backup) == drive
+
+    # The Drive checkpoint was not changed by the failed second write.
+    assert drive_path.read_bytes() == original_drive_bytes
+    assert read_checkpoint(drive_path) == drive
+
+    # The first atomic write may already have repaired local. This is
+    # expected; the verified backups provide the rollback evidence.
+    repaired_local = read_checkpoint(local_path)
+    assert repaired_local["methods"]["GA"]["status"] == "running"
+    assert repaired_local["methods"]["GA"]["error"] is None
+    assert (
+        repaired_local["methods"]["GA"]["candidate_vectors"]
+        == local["methods"]["GA"]["candidate_vectors"]
+    )

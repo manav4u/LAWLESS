@@ -1,5 +1,7 @@
 from pathlib import Path
 import base64
+import copy
+import hashlib
 import os
 import shutil
 import subprocess
@@ -8,6 +10,11 @@ import tempfile
 import threading
 import time
 from datetime import datetime, timezone
+
+from lawless.optimization.pilot_recovery import (
+    atomic_write_checkpoint,
+    read_checkpoint,
+)
 
 
 REPO_URL = "https://github.com/manav4u/LAWLESS.git"
@@ -150,6 +157,163 @@ def _valid_checkpoint_receipts(receipts, methods):
             return False
 
     return True
+
+
+def recover_c19_ga_generation16(
+    local_path,
+    drive_path,
+    local_backup_path,
+    drive_backup_path,
+):
+    """
+    One-time recovery for the verified C19 generation-16 GA checkpoint.
+
+    Preserves both original checkpoint files, validates the exact
+    known differences, and promotes the local candidate batch to
+    both active checkpoint locations.
+    """
+    local_path = Path(local_path)
+    drive_path = Path(drive_path)
+    local_backup_path = Path(local_backup_path)
+    drive_backup_path = Path(drive_backup_path)
+
+    paths = (
+        local_path,
+        drive_path,
+        local_backup_path,
+        drive_backup_path,
+    )
+    resolved = [path.resolve() for path in paths]
+
+    if len(set(resolved)) != len(resolved):
+        raise ValueError("Checkpoint and backup paths must be distinct")
+
+    if not local_path.is_file() or not drive_path.is_file():
+        raise FileNotFoundError(
+            "Both active checkpoints must exist before recovery"
+        )
+
+    if local_backup_path.exists() or drive_backup_path.exists():
+        raise FileExistsError(
+            "Recovery backup path already exists; refusing to overwrite"
+        )
+
+    local = read_checkpoint(local_path)
+    drive = read_checkpoint(drive_path)
+
+    if not isinstance(local, dict) or not isinstance(drive, dict):
+        raise ValueError("Checkpoint payloads must be dictionaries")
+
+    # Prove that the three reported differences are the ONLY differences.
+    expected_local = copy.deepcopy(drive)
+    expected_local["methods"]["GA"]["status"] = "failed"
+    expected_local["methods"]["GA"]["error"] = (
+        "RuntimeError: Local and Drive checkpoints conflict; "
+        "neither was overwritten: S1/evidence/checkpoint.json"
+    )
+
+    local_ga = local["methods"]["GA"]
+    drive_ga = drive["methods"]["GA"]
+
+    expected_local["methods"]["GA"]["candidate_vectors"] = (
+        copy.deepcopy(local_ga["candidate_vectors"])
+    )
+
+    if expected_local != local:
+        raise RuntimeError(
+            "Checkpoint differences exceed the approved GA recovery"
+        )
+
+    if drive_ga["status"] != "running":
+        raise RuntimeError("Drive GA state is not running")
+
+    if local_ga["status"] != "failed":
+        raise RuntimeError("Local GA state is not failed")
+
+    if drive_ga["error"] is not None:
+        raise RuntimeError("Drive GA error field is not None")
+
+    schedule = local["schedule"]
+    candidate_vectors = local_ga["candidate_vectors"]
+
+    if not isinstance(candidate_vectors, list):
+        raise RuntimeError("Local GA candidate batch is not a list")
+
+    if len(candidate_vectors) != schedule["population"]:
+        raise RuntimeError("GA candidate batch has the wrong population")
+
+    if local_ga["candidate_index"] != 0:
+        raise RuntimeError("GA candidate index is not zero")
+
+    if local_ga["fitnesses"] != []:
+        raise RuntimeError("GA fitnesses are not empty")
+
+    if local_ga["generation"] != 16:
+        raise RuntimeError("GA generation is not 16")
+
+    if local_ga["generation"] >= schedule["generations"]:
+        raise RuntimeError("GA generation is outside the schedule")
+
+    # Preserve both originals before changing either active checkpoint.
+    local_backup_path.parent.mkdir(parents=True, exist_ok=True)
+    drive_backup_path.parent.mkdir(parents=True, exist_ok=True)
+
+    shutil.copy2(local_path, local_backup_path)
+    shutil.copy2(drive_path, drive_backup_path)
+
+    local_hash = hashlib.sha256(local_path.read_bytes()).hexdigest()
+    drive_hash = hashlib.sha256(drive_path.read_bytes()).hexdigest()
+
+    if (
+        hashlib.sha256(local_backup_path.read_bytes()).hexdigest()
+        != local_hash
+    ):
+        raise RuntimeError("Local recovery backup verification failed")
+
+    if (
+        hashlib.sha256(drive_backup_path.read_bytes()).hexdigest()
+        != drive_hash
+    ):
+        raise RuntimeError("Drive recovery backup verification failed")
+
+    # Promote the validated local candidate batch. Preserve every other
+    # field, including receipts, identity, schedule, and optimizer state.
+    recovered = copy.deepcopy(local)
+    recovered_ga = recovered["methods"]["GA"]
+    recovered_ga["status"] = "running"
+    recovered_ga["error"] = None
+
+    # Write local first, then Drive. Each write is atomic individually.
+    # If the second write fails, the preserved originals remain available
+    # and the function raises rather than reporting successful recovery.
+    atomic_write_checkpoint(local_path, recovered)
+    atomic_write_checkpoint(drive_path, recovered)
+
+    local_verified = read_checkpoint(local_path)
+    drive_verified = read_checkpoint(drive_path)
+
+    if local_verified != recovered or drive_verified != recovered:
+        raise RuntimeError("Recovered checkpoint read-back mismatch")
+
+    if local_path.read_bytes() != drive_path.read_bytes():
+        raise RuntimeError("Recovered checkpoint envelope bytes differ")
+
+    print("C19 GA generation-16 recovery verified.", flush=True)
+    print(f"Preserved local SHA256: {local_hash}", flush=True)
+    print(f"Preserved Drive SHA256: {drive_hash}", flush=True)
+    print(f"Recovered receipts: {len(recovered['receipts'])}", flush=True)
+    print(
+        "Preserved GA candidates: "
+        f"{len(recovered_ga['candidate_vectors'])}",
+        flush=True,
+    )
+
+    return {
+        "local_sha256_before": local_hash,
+        "drive_sha256_before": drive_hash,
+        "receipts": len(recovered["receipts"]),
+        "candidates": len(recovered_ga["candidate_vectors"]),
+    }
 
 
 def _checkpoint_relation(local_payload, drive_payload):
