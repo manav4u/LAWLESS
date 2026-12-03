@@ -1,0 +1,4943 @@
+[
+  {
+    "candidate_index": 0,
+    "generation": 0,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 1155,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 0,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 1086,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 0,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 349,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 0,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 388,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 0,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 271,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 0,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 180,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 0,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 485,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 0,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 397,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 0,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 493,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 0,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 629,
+    "success": true
+  },
+  {
+    "candidate_index": 3,
+    "generation": 0,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 777,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 0,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 787,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 0,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 508,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 0,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 244,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 0,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 162,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 0,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 619,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 0,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 270,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 0,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 117,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 1,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 629,
+    "success": true
+  },
+  {
+    "candidate_index": 0,
+    "generation": 1,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 777,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 1,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 787,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 1,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 478,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 1,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 535,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 1,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 610,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 1,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 283,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 1,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 409,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 1,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 1087,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 1,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 357,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 1,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 543,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 1,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 588,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 1,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 696,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 1,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 627,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 1,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 1032,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 1,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 530,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 1,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 421,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 1,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 577,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 2,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 629,
+    "success": true
+  },
+  {
+    "candidate_index": 0,
+    "generation": 2,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 777,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 2,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 787,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 2,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 399,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 2,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 593,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 2,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 697,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 2,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 551,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 2,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 596,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 2,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 1720,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 2,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 770,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 2,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 726,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 2,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 769,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 2,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 391,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 2,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 523,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 2,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 537,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 2,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 881,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 2,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 675,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 2,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 198,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 3,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 629,
+    "success": true
+  },
+  {
+    "candidate_index": 0,
+    "generation": 3,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 777,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 3,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 787,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 3,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 331,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 3,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 176,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 3,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 147,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 3,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 625,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 3,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 588,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 3,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 636,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 3,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 678,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 3,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 199,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 3,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 116,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 3,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 672,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 3,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 875,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 3,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 728,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 3,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 207,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 3,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 496,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 3,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 381,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 4,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 629,
+    "success": true
+  },
+  {
+    "candidate_index": 0,
+    "generation": 4,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 777,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 4,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 787,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 4,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 402,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 4,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 744,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 4,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 662,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 4,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 389,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 4,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 186,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 4,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 111,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 4,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 619,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 4,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 559,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 4,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 633,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 4,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 563,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 4,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 680,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 4,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 786,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 4,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 678,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 4,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 769,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 4,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 631,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 5,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 629,
+    "success": true
+  },
+  {
+    "candidate_index": 0,
+    "generation": 5,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 777,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 5,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 787,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 5,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 586,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 5,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 435,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 5,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 540,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 5,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 509,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 5,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 935,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 5,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 979,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 5,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 548,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 5,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 545,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 5,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 750,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 5,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 467,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 5,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 1159,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 5,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 1166,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 5,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 309,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 5,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 380,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 5,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 91,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 6,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 629,
+    "success": true
+  },
+  {
+    "candidate_index": 0,
+    "generation": 6,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 777,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 6,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 787,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 6,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 531,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 6,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 754,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 6,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 826,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 6,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 358,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 6,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 578,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 6,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 508,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 6,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 795,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 6,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 667,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 6,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 910,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 6,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 271,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 6,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 331,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 6,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 121,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 6,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 534,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 6,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 450,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 6,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 688,
+    "success": true
+  },
+  {
+    "candidate_index": 0,
+    "generation": 7,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 629,
+    "success": true
+  },
+  {
+    "candidate_index": 0,
+    "generation": 7,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 777,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 7,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 787,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 7,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 465,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 7,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 612,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 7,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 685,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 7,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 478,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 7,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 452,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 7,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 513,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 7,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 237,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 7,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 230,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 7,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 147,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 7,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 271,
+    "success": true
+  },
+  {
+    "candidate_index": 4,
+    "generation": 7,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 739,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 7,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 116,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 7,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 341,
+    "success": true
+  },
+  {
+    "candidate_index": 5,
+    "generation": 7,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 1359,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 7,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 2400,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 8,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 629,
+    "success": true
+  },
+  {
+    "candidate_index": 0,
+    "generation": 8,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 777,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 8,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 787,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 8,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 481,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 8,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 255,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 8,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 107,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 8,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 639,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 8,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 954,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 8,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 1904,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 8,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 377,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 8,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 1063,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 8,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 740,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 8,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 426,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 8,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 497,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 8,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 779,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 8,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 631,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 8,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 365,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 8,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 360,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 9,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 629,
+    "success": true
+  },
+  {
+    "candidate_index": 0,
+    "generation": 9,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 777,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 9,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 787,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 9,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 210,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 9,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 852,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 9,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 523,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 9,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 304,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 9,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 271,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 9,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 95,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 9,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 182,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 9,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 171,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 9,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 148,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 9,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 460,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 9,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 414,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 9,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 118,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 9,
+    "method": "GA",
+    "phase": "search",
+    "seed": 11,
+    "steps": 771,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 9,
+    "method": "GA",
+    "phase": "search",
+    "seed": 23,
+    "steps": 253,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 9,
+    "method": "GA",
+    "phase": "search",
+    "seed": 37,
+    "steps": 128,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 10,
+    "method": "GA",
+    "phase": "heldout",
+    "seed": 101,
+    "steps": 251,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 10,
+    "method": "GA",
+    "phase": "heldout",
+    "seed": 211,
+    "steps": 36,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 10,
+    "method": "GA",
+    "phase": "heldout",
+    "seed": 307,
+    "steps": 295,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 0,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 388,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 0,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 271,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 0,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 180,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 0,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 416,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 0,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 717,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 0,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 779,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 0,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 485,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 0,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 397,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 0,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 493,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 0,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 533,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 0,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 693,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 0,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 1841,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 0,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 629,
+    "success": true
+  },
+  {
+    "candidate_index": 4,
+    "generation": 0,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 777,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 0,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 787,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 0,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 526,
+    "success": true
+  },
+  {
+    "candidate_index": 5,
+    "generation": 0,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 424,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 0,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 669,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 1,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 508,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 1,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 244,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 1,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 162,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 1,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 235,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 1,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 152,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 1,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 110,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 1,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 619,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 1,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 270,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 1,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 117,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 1,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 382,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 1,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 660,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 1,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 588,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 1,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 611,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 1,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 363,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 1,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 438,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 1,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 337,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 1,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 644,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 1,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 862,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 2,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 234,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 2,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 169,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 2,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 109,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 2,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 337,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 2,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 272,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 2,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 910,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 2,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 338,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 2,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 462,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 2,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 1738,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 2,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 693,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 2,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 1002,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 2,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 143,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 2,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 661,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 2,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 582,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 2,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 285,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 2,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 434,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 2,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 590,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 2,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 612,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 3,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 194,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 3,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 204,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 3,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 101,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 3,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 434,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 3,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 615,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 3,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 196,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 3,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 342,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 3,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 466,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 3,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 893,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 3,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 408,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 3,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 565,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 3,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 682,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 3,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 503,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 3,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 612,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 3,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 274,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 3,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 387,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 3,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 455,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 3,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 588,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 4,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 482,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 4,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 535,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 4,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 651,
+    "success": true
+  },
+  {
+    "candidate_index": 1,
+    "generation": 4,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 451,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 4,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 637,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 4,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 600,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 4,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 578,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 4,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 596,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 4,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 542,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 4,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 534,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 4,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 595,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 4,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 854,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 4,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 203,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 4,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 197,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 4,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 128,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 4,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 781,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 4,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 608,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 4,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 783,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 5,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 464,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 5,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 185,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 5,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 702,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 5,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 536,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 5,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 156,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 5,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 133,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 5,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 341,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 5,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 240,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 5,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 130,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 5,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 397,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 5,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 942,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 5,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 694,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 5,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 289,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 5,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 268,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 5,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 119,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 5,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 458,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 5,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 552,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 5,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 577,
+    "success": true
+  },
+  {
+    "candidate_index": 0,
+    "generation": 6,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 732,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 6,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 549,
+    "success": true
+  },
+  {
+    "candidate_index": 0,
+    "generation": 6,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 910,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 6,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 837,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 6,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 426,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 6,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 337,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 6,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 424,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 6,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 919,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 6,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 310,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 6,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 697,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 6,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 732,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 6,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 1002,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 6,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 363,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 6,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 422,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 6,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 111,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 6,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 577,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 6,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 679,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 6,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 175,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 7,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 322,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 7,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 331,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 7,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 147,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 7,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 409,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 7,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 639,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 7,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 610,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 7,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 740,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 7,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 678,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 7,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 1771,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 7,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 289,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 7,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 498,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 7,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 975,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 7,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 379,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 7,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 663,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 7,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 689,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 7,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 261,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 7,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 544,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 7,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 1685,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 8,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 336,
+    "success": true
+  },
+  {
+    "candidate_index": 0,
+    "generation": 8,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 484,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 8,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 197,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 8,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 532,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 8,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 741,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 8,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 615,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 8,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 570,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 8,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 676,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 8,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 1890,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 8,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 517,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 8,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 267,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 8,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 226,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 8,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 586,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 8,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 257,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 8,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 992,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 8,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 714,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 8,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 610,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 8,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 702,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 9,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 338,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 9,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 357,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 9,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 237,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 9,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 418,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 9,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 605,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 9,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 1190,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 9,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 638,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 9,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 806,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 9,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 641,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 9,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 673,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 9,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 218,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 9,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 136,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 9,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 541,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 9,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 506,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 9,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 628,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 9,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 595,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 9,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 171,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 9,
+    "method": "OpenAI-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 177,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 10,
+    "method": "OpenAI-ES",
+    "phase": "heldout",
+    "seed": 101,
+    "steps": 251,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 10,
+    "method": "OpenAI-ES",
+    "phase": "heldout",
+    "seed": 211,
+    "steps": 36,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 10,
+    "method": "OpenAI-ES",
+    "phase": "heldout",
+    "seed": 307,
+    "steps": 295,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 0,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 527,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 0,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 719,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 0,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 628,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 0,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 721,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 0,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 477,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 0,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 686,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 0,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 321,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 0,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 614,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 0,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 1544,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 0,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 412,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 0,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 611,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 0,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 740,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 0,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 417,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 0,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 591,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 0,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 618,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 0,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 864,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 0,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 647,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 0,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 265,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 1,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 309,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 1,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 574,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 1,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 562,
+    "success": true
+  },
+  {
+    "candidate_index": 1,
+    "generation": 1,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 415,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 1,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 580,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 1,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 674,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 1,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 530,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 1,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 644,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 1,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 896,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 1,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 441,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 1,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 609,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 1,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 995,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 1,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 373,
+    "success": true
+  },
+  {
+    "candidate_index": 4,
+    "generation": 1,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 380,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 1,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 311,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 1,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 475,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 1,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 287,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 1,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 138,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 2,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 623,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 2,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 410,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 2,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 292,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 2,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 483,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 2,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 581,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 2,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 185,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 2,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 652,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 2,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 203,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 2,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 1024,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 2,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 424,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 2,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 750,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 2,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 835,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 2,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 506,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 2,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 489,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 2,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 1809,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 2,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 249,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 2,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 197,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 2,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 117,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 3,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 413,
+    "success": true
+  },
+  {
+    "candidate_index": 0,
+    "generation": 3,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 678,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 3,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 208,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 3,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 353,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 3,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 855,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 3,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 105,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 3,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 224,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 3,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 1311,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 3,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 172,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 3,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 218,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 3,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 431,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 3,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 445,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 3,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 277,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 3,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 627,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 3,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 854,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 3,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 605,
+    "success": true
+  },
+  {
+    "candidate_index": 5,
+    "generation": 3,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 288,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 3,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 130,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 4,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 547,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 4,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 990,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 4,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 1991,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 4,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 172,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 4,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 751,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 4,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 837,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 4,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 733,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 4,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 1201,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 4,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 524,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 4,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 475,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 4,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 172,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 4,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 134,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 4,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 459,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 4,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 678,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 4,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 604,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 4,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 449,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 4,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 690,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 4,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 110,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 5,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 762,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 5,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 558,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 5,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 966,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 5,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 400,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 5,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 687,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 5,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 611,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 5,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 496,
+    "success": true
+  },
+  {
+    "candidate_index": 2,
+    "generation": 5,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 650,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 5,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 1838,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 5,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 564,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 5,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 1071,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 5,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 994,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 5,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 487,
+    "success": true
+  },
+  {
+    "candidate_index": 4,
+    "generation": 5,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 580,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 5,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 505,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 5,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 471,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 5,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 411,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 5,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 150,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 6,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 512,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 6,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 807,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 6,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 910,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 6,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 688,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 6,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 169,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 6,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 121,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 6,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 365,
+    "success": true
+  },
+  {
+    "candidate_index": 2,
+    "generation": 6,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 418,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 6,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 200,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 6,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 454,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 6,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 1215,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 6,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 1487,
+    "success": true
+  },
+  {
+    "candidate_index": 4,
+    "generation": 6,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 950,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 6,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 879,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 6,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 1891,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 6,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 720,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 6,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 535,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 6,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 585,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 7,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 475,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 7,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 845,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 7,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 1104,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 7,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 437,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 7,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 785,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 7,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 927,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 7,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 450,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 7,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 777,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 7,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 979,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 7,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 336,
+    "success": true
+  },
+  {
+    "candidate_index": 3,
+    "generation": 7,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 517,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 7,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 473,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 7,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 524,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 7,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 338,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 7,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 265,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 7,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 572,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 7,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 560,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 7,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 817,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 8,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 599,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 8,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 517,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 8,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 653,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 8,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 468,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 8,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 754,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 8,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 2005,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 8,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 332,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 8,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 482,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 8,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 458,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 8,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 549,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 8,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 548,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 8,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 750,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 8,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 476,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 8,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 483,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 8,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 680,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 8,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 499,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 8,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 365,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 8,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 404,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 9,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 564,
+    "success": true
+  },
+  {
+    "candidate_index": 0,
+    "generation": 9,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 663,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 9,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 667,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 9,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 457,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 9,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 413,
+    "success": false
+  },
+  {
+    "candidate_index": 1,
+    "generation": 9,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 365,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 9,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 729,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 9,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 857,
+    "success": false
+  },
+  {
+    "candidate_index": 2,
+    "generation": 9,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 826,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 9,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 468,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 9,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 520,
+    "success": false
+  },
+  {
+    "candidate_index": 3,
+    "generation": 9,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 565,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 9,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 629,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 9,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 789,
+    "success": false
+  },
+  {
+    "candidate_index": 4,
+    "generation": 9,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 782,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 9,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 11,
+    "steps": 377,
+    "success": true
+  },
+  {
+    "candidate_index": 5,
+    "generation": 9,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 23,
+    "steps": 474,
+    "success": false
+  },
+  {
+    "candidate_index": 5,
+    "generation": 9,
+    "method": "CMA-ES",
+    "phase": "search",
+    "seed": 37,
+    "steps": 498,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 10,
+    "method": "CMA-ES",
+    "phase": "heldout",
+    "seed": 101,
+    "steps": 561,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 10,
+    "method": "CMA-ES",
+    "phase": "heldout",
+    "seed": 211,
+    "steps": 84,
+    "success": false
+  },
+  {
+    "candidate_index": 0,
+    "generation": 10,
+    "method": "CMA-ES",
+    "phase": "heldout",
+    "seed": 307,
+    "steps": 245,
+    "success": false
+  }
+]

@@ -1,0 +1,13 @@
+{
+  "authorization_basis": "delegated_project_execution_decision",
+  "authorized": true,
+  "authorizing_capacity": "delegated_project_authority",
+  "checkout_commit": "cbefd3c0112656f301a75930a862d542e5e430bc",
+  "experiment_manifest_sha256": "6c7537cd0437cd4142a76f92f2bf3d00dd4861a641c06961c27487b38d46a5b3",
+  "expires_utc": "2027-01-02T00:42:51.685759+00:00",
+  "issued_utc": "2026-12-03T00:42:51.685759+00:00",
+  "max_candidate_evaluations": 560,
+  "personal_human_attestation": false,
+  "schedule_manifest_sha256": "4ea2cd017d869a2d34ec80541171587c3926a04da2840570e1819965affb21b7",
+  "schema_version": 1
+}

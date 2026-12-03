@@ -1,0 +1,18 @@
+{
+  "files": [
+    {
+      "path": "results.json",
+      "sha256": "68a1b0cabdc7aa1c6cf8c089e081ed9de258f1146834a0ceb0874731906ee933"
+    },
+    {
+      "path": "summary.json",
+      "sha256": "637064d36d2b25a43243149de6bfb992142171fb5336e8eef51f0470911110a2"
+    },
+    {
+      "path": "metrics.json",
+      "sha256": "2478fd4e08850ed5efe42254a304c36fd45ea58a2e247e8a1204c6f1c5ab1c04"
+    }
+  ],
+  "schedule_sha256": "c03d3341287bb9ea894366b44a9fe4bcc6ea8706f704e41e970c1cd095a52405",
+  "schema_version": 1
+}

@@ -1,0 +1,35 @@
+{
+  "files": [
+    {
+      "path": "results.csv",
+      "sha256": "979da86ce4a680e35046b11010298ea4b78009ac772324ef2e0ed9db822ff3f4"
+    },
+    {
+      "path": "report.md",
+      "sha256": "9fe3fb86f07263f3a75c7ffcaca420a3a0cb90cb37c2452e0a254fded9d6a25c"
+    },
+    {
+      "path": "heldout_scores.svg",
+      "sha256": "5cb9fa4eb439a33dd227e696bc505ec0d347d679d592501aba798fcd59a30ee7"
+    },
+    {
+      "path": "best_fitness.svg",
+      "sha256": "4719c1d990e08c0133f6b4d6c4cc31844f09e6415b2ebe51d7d91372ba58762b"
+    }
+  ],
+  "input_reference": {
+    "comparison_files": {
+      "evidence_manifest.json": "44c1abecc654b324a65330fd758609bd1794c0f6b8d96f174a5cac436fe0a27d",
+      "metrics.json": "2478fd4e08850ed5efe42254a304c36fd45ea58a2e247e8a1204c6f1c5ab1c04",
+      "results.json": "68a1b0cabdc7aa1c6cf8c089e081ed9de258f1146834a0ceb0874731906ee933",
+      "summary.json": "637064d36d2b25a43243149de6bfb992142171fb5336e8eef51f0470911110a2"
+    },
+    "gpu_internal_sha256": null,
+    "gpu_report_sha256": null,
+    "schedule_sha256": "c03d3341287bb9ea894366b44a9fe4bcc6ea8706f704e41e970c1cd095a52405",
+    "source_commits": {
+      "C18": "cbefd3c0112656f301a75930a862d542e5e430bc"
+    }
+  },
+  "schema_version": 1
+}
