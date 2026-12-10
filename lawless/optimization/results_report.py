@@ -787,6 +787,20 @@ def verify_results_report(output_dir):
             ):
                 raise ValueError(f"Output hash mismatch: {relative}")
 
+        actual = {
+            path.name
+            for path in root.iterdir()
+        }
+
+        if actual != set(OUTPUT_FILES) | {MANIFEST_NAME}:
+            raise ValueError("Output inventory mismatch")
+
+        if any(
+            path.is_symlink() or not path.is_file()
+            for path in root.iterdir()
+        ):
+            raise ValueError("Output file missing or unsafe")
+
         if seen != set(OUTPUT_FILES):
             raise ValueError("Output inventory mismatch")
 
