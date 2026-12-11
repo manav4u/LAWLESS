@@ -330,6 +330,10 @@ def _inspect_archive(
                 expected = expected_by_path[name]
                 if member.size != expected["size"]:
                     raise ValueError(f"Archive member size mismatch: {name}")
+                # Restore applies the manifest mode, so the archive must
+                # agree with it before verification succeeds.
+                if member.mode & 0o777 != expected["mode"]:
+                    raise ValueError(f"Archive member mode mismatch: {name}")
                 found[name] = (member, expected)
 
             if set(found) != set(expected_by_path):
