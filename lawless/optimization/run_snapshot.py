@@ -143,6 +143,14 @@ def create_snapshot(
 
     out_dir = Path(out_dir).expanduser().resolve()
 
+    # A snapshot written inside the run root would be inventoried by the next
+    # snapshot of the same root, so every generation would embed the previous
+    # archive and manifest and the archive would grow without bound.
+    if out_dir == run_root or run_root in out_dir.parents:
+        raise ValueError(
+            "out_dir must be outside the run root, not inside the tree it snapshots"
+        )
+
     if not isinstance(app_commit, str) or not app_commit.strip():
         raise ValueError("app_commit must be a non-empty string")
     if not isinstance(runner_sha256, str) or not _HASH_RE.fullmatch(

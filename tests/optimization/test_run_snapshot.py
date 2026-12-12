@@ -381,3 +381,66 @@ def test_restore_rejects_manifest_checkpoint_hash_mismatch(tmp_path):
 
     with pytest.raises(ValueError, match="checkpoint hash disagrees"):
         restore_snapshot(archive, manifest_path, tmp_path / "restored")
+
+
+@pytest.mark.parametrize("relative", [None, "snapshots", "S1/snapshots"])
+def test_create_snapshot_rejects_output_inside_run_root(tmp_path, relative):
+    """A snapshot must never be written into the tree it snapshots.
+
+    Otherwise the next snapshot inventories the previous archive and manifest,
+    so each generation embeds the one before it and the archive grows without
+    bound.
+    """
+    run_root = make_run_root(tmp_path)
+    out_dir = run_root if relative is None else run_root / relative
+
+    with pytest.raises(ValueError, match="out_dir must be outside the run root"):
+        create_snapshot(
+            run_root,
+            out_dir,
+            app_commit=APP_COMMIT,
+            runner_sha256=RUNNER_SHA256,
+        )
+
+    if relative is not None:
+        assert not out_dir.exists()
+    assert sorted(p.name for p in run_root.iterdir()) == [".checkout_commit", "S1"]
+
+
+def test_create_snapshot_rejects_output_symlinked_into_run_root(tmp_path):
+    run_root = make_run_root(tmp_path)
+    inside = run_root / "snapshots"
+    inside.mkdir()
+    link = tmp_path / "linked-snapshots"
+    link.symlink_to(inside, target_is_directory=True)
+
+    with pytest.raises(ValueError, match="out_dir must be outside the run root"):
+        create_snapshot(
+            run_root,
+            link,
+            app_commit=APP_COMMIT,
+            runner_sha256=RUNNER_SHA256,
+        )
+
+    assert list(inside.iterdir()) == []
+
+
+def test_create_snapshot_allows_output_beside_run_root(tmp_path):
+    run_root = make_run_root(tmp_path)
+    out_dir = tmp_path / "run-snapshots"
+
+    archive, manifest = create_snapshot(
+        run_root,
+        out_dir,
+        app_commit=APP_COMMIT,
+        runner_sha256=RUNNER_SHA256,
+    )
+
+    assert archive.parent == out_dir
+    assert manifest.parent == out_dir
+    record = load_manifest(manifest)
+    assert [item["path"] for item in record["files"]] == [
+        ".checkout_commit",
+        "S1/evidence/checkpoint.json",
+        "S1/evidence/notes.json",
+    ]

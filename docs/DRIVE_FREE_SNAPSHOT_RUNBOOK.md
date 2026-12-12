@@ -51,7 +51,9 @@ python -m scripts.run_snapshot create RUN_ROOT OUT_DIR \
 Arguments:
 
 - `RUN_ROOT`: existing run directory to snapshot.
-- `OUT_DIR`: directory receiving the archive and manifest.
+- `OUT_DIR`: directory receiving the archive and manifest. It must be outside
+  `RUN_ROOT`, so that a later snapshot of the same run does not inventory the
+  earlier archive and manifest as run data.
 - `--app-commit`: exact application Git commit represented by the run.
 - `--runner-sha256`: lowercase SHA-256 digest of the runner source
   represented by the run.
