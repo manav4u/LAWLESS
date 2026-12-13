@@ -167,24 +167,10 @@ class RecoveryAccounting:
             raise ValueError("Fitness records exceed candidate starts")
         if self.episodes_completed > self.episodes_started:
             raise ValueError("Completed episodes exceed episode starts")
-        expected_active_candidates = (
-            1 if self.active_candidate is not None else 0
-        )
-        if (
-            self.candidates_started
-            != self.candidates_committed + expected_active_candidates
-        ):
-            raise ValueError("Candidate accounting mismatch")
-
-        expected_fitnesses = self.candidates_committed
-        if (
-            self.active_candidate is not None
-            and self.active_candidate["fitness_recorded"]
-        ):
-            expected_fitnesses += 1
-        if self.fitnesses_recorded != expected_fitnesses:
-            raise ValueError("Fitness accounting mismatch")
-
+        # Validate the shapes of the active records before the counter
+        # cross-checks below read them, so a malformed snapshot raises
+        # ValueError like every other bad field instead of a KeyError or a
+        # TypeError escaping the caller's handler.
         if self.active_candidate is not None:
             if not isinstance(self.active_candidate, dict):
                 raise ValueError("Invalid active candidate")
@@ -207,6 +193,24 @@ class RecoveryAccounting:
             seed = self.active_episode.get("seed")
             if isinstance(seed, bool) or not isinstance(seed, int):
                 raise ValueError("Invalid active episode seed")
+
+        expected_active_candidates = (
+            1 if self.active_candidate is not None else 0
+        )
+        if (
+            self.candidates_started
+            != self.candidates_committed + expected_active_candidates
+        ):
+            raise ValueError("Candidate accounting mismatch")
+
+        expected_fitnesses = self.candidates_committed
+        if (
+            self.active_candidate is not None
+            and self.active_candidate["fitness_recorded"]
+        ):
+            expected_fitnesses += 1
+        if self.fitnesses_recorded != expected_fitnesses:
+            raise ValueError("Fitness accounting mismatch")
 
         if self.active_candidate is not None and (
             self.active_candidate["fitness_recorded"]

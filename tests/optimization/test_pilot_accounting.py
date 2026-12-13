@@ -147,3 +147,26 @@ def test_structural_validator_rejects_missing_field():
     }
     with pytest.raises(ValueError):
         validate_accounting(record)
+
+
+@pytest.mark.parametrize(
+    "active_candidate",
+    (
+        "candidate-1",
+        [],
+        {"id": "candidate-1", "phase": "search"},
+    ),
+)
+def test_restore_reports_a_malformed_active_candidate_as_value_error(active_candidate):
+    """A corrupt snapshot must fail the same way for every bad field.
+
+    The counter cross-checks read ``active_candidate`` before its shape was
+    validated, so a malformed record escaped as KeyError or TypeError instead
+    of the ValueError that restore() documents for every other bad field.
+    """
+    snapshot = RecoveryAccounting().snapshot()
+    snapshot["candidates_started"] = 1
+    snapshot["active_candidate"] = active_candidate
+
+    with pytest.raises(ValueError):
+        RecoveryAccounting.restore(snapshot)
