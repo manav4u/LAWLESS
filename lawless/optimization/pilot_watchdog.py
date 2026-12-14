@@ -49,7 +49,13 @@ def watch_deadline(pid, expected_start, deadline_epoch,
 
     if not process_alive(pid, expected_start):
         return "exited"
-    os.kill(pid, signal.SIGUSR1)
+    # The process can exit between the check above and the signal, so a
+    # vanished pid is reported the same way as any other exit instead of
+    # raising ProcessLookupError out of the watchdog.
+    try:
+        os.kill(pid, signal.SIGUSR1)
+    except ProcessLookupError:
+        return "exited"
     grace_end = time.monotonic() + float(grace_seconds)
 
     while time.monotonic() < grace_end:
@@ -59,7 +65,10 @@ def watch_deadline(pid, expected_start, deadline_epoch,
 
 
     if process_alive(pid, expected_start):
-        os.kill(pid, signal.SIGTERM)
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            return "graceful_exit"
         return "terminated_after_grace"
     return "graceful_exit"
 

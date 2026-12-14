@@ -52,3 +52,51 @@ def test_deadline_does_not_reset():
         deadline.check()
     with pytest.raises(TimeoutError):
         deadline.check()
+
+
+def test_watch_deadline_reports_exit_when_process_vanishes_before_the_signal(monkeypatch):
+    """A process that exits between the alive check and the signal is an exit.
+
+    os.kill raises ProcessLookupError for a pid that no longer exists, which
+    used to escape watch_deadline as a traceback instead of a result.
+    """
+    import lawless.optimization.pilot_watchdog as watchdog
+
+    monkeypatch.setattr(watchdog, "process_alive", lambda pid, token: True)
+
+    result = watchdog.watch_deadline(
+        99999999,
+        "gone",
+        time.time() - 1,
+        poll_seconds=0.001,
+        grace_seconds=0.001,
+    )
+
+    assert result == "exited"
+
+
+def test_watch_deadline_reports_graceful_exit_when_process_vanishes_before_sigterm(monkeypatch):
+    import signal as signal_module
+
+    import lawless.optimization.pilot_watchdog as watchdog
+
+    monkeypatch.setattr(watchdog, "process_alive", lambda pid, token: True)
+    calls = []
+
+    def fake_kill(pid, sig):
+        calls.append(sig)
+        if sig == signal_module.SIGTERM:
+            raise ProcessLookupError(pid)
+
+    monkeypatch.setattr(watchdog.os, "kill", fake_kill)
+
+    result = watchdog.watch_deadline(
+        424242,
+        "token",
+        time.time() - 1,
+        poll_seconds=0.001,
+        grace_seconds=0.001,
+    )
+
+    assert calls == [signal_module.SIGUSR1, signal_module.SIGTERM]
+    assert result == "graceful_exit"
