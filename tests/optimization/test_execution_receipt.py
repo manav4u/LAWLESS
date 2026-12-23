@@ -2,12 +2,10 @@ import json
 import subprocess
 from datetime import datetime, timedelta, timezone
 
-
 import pytest
 
-
 from lawless.optimization import execution_receipt as receipt
-
+from lawless.optimization.execution_receipt import _consumed_int
 
 START = datetime(2026, 11, 28, 10, 0, tzinfo=timezone.utc)
 END = START + timedelta(minutes=5)
@@ -61,7 +59,6 @@ def setup_receipt(tmp_path, monkeypatch):
         lambda *a: {"valid": True, "failures": []},
     )
 
-
     def create(status="completed", paths=("result.json",), budget=50):
         return receipt.create_execution_receipt(
             repo_root=root, evidence_dir=evidence,
@@ -80,7 +77,6 @@ def setup_receipt(tmp_path, monkeypatch):
             source_files=(),
         )
 
-
     return root, evidence, create, verify
 
 def test_valid_completed_receipt_passes(setup_receipt):
@@ -89,9 +85,6 @@ def test_valid_completed_receipt_passes(setup_receipt):
     assert record["terminal_status"] == "completed"
     assert record["consumed_candidate_evaluations"] == 50
     assert verify()["valid"] is True
-
-
-
 
 @pytest.mark.parametrize("status", ["failed", "interrupted", "timed_out"])
 def test_noncompleted_statuses_are_recorded(setup_receipt, status):
@@ -104,9 +97,6 @@ def test_missing_artifact_is_rejected(setup_receipt):
     (evidence / "result.json").unlink()
     assert not verify()["valid"]
 
-
-
-
 def test_modified_artifact_is_rejected(setup_receipt):
     _, evidence, create, verify = setup_receipt
     create()
@@ -116,9 +106,6 @@ def test_modified_artifact_is_rejected(setup_receipt):
 def test_duplicate_artifact_path_rejected(setup_receipt):
     with pytest.raises(ValueError, match="Duplicate"):
         setup_receipt[2](paths=("result.json", "result.json"))
-
-
-
 
 def test_path_traversal_rejected(setup_receipt):
     with pytest.raises(ValueError, match="Unsafe"):
@@ -144,8 +131,46 @@ def test_authorization_identity_mismatch_rejected(setup_receipt):
     path.write_text(json.dumps(approval))
     assert not verify()["valid"]
 
+@pytest.mark.parametrize(
+    "authorized",
+    [
+        pytest.param(False, id="explicitly-false"),
+        pytest.param(None, id="non-boolean-null"),
+        pytest.param("yes", id="non-boolean-string"),
+        pytest.param(1, id="non-boolean-integer"),
+    ],
+)
+def test_unapproved_or_non_boolean_authorization_rejected(
+    setup_receipt, authorized
+):
+    _, evidence, create, verify = setup_receipt
+    create(status="failed")
+    path = evidence / "authorization.json"
+    approval = json.loads(path.read_text())
+    approval["authorized"] = authorized
+    path.write_text(json.dumps(approval))
 
+    report = verify()
+    assert not report["valid"]
+    assert any(
+        failure["code"] == "authorization_not_approved"
+        for failure in report["failures"]
+    )
 
+def test_missing_authorized_flag_rejected(setup_receipt):
+    _, evidence, create, verify = setup_receipt
+    create(status="failed")
+    path = evidence / "authorization.json"
+    approval = json.loads(path.read_text())
+    approval.pop("authorized")
+    path.write_text(json.dumps(approval))
+
+    report = verify()
+    assert not report["valid"]
+    assert any(
+        failure["code"] == "authorization_not_approved"
+        for failure in report["failures"]
+    )
 
 def test_budget_overrun_rejected(setup_receipt):
     with pytest.raises(ValueError, match="exceeds"):
@@ -184,9 +209,6 @@ def test_malformed_receipt_rejected(setup_receipt):
     assert not report["valid"]
     assert report["failures"][0]["code"] == "receipt_unreadable"
 
-
-
-
 def test_missing_c2_report_rejected(setup_receipt):
     _, evidence, create, verify = setup_receipt
     create()
@@ -223,14 +245,14 @@ def test_verification_is_deterministic(setup_receipt):
     second = verify()
     assert first == second
 
-
-import pytest
 from lawless.optimization.execution_receipt import _consumed_int
+
 def test_zero_consumed_allowed_interrupted():
     assert _consumed_int(0, "Consumed", "interrupted") == 0
 
 def test_zero_consumed_allowed_timed_out():
     assert _consumed_int(0, "Consumed", "timed_out") == 0
+
 def test_zero_consumed_allowed_failed():
     assert _consumed_int(0, "Consumed", "failed") == 0
 
@@ -241,6 +263,8 @@ def test_zero_consumed_completed_rejected():
 def test_consumed_bool_rejected():
     with pytest.raises(ValueError):
         _consumed_int(True, "Consumed", "failed")
+
 def test_negative_consumed_rejected():
     with pytest.raises(ValueError):
         _consumed_int(-1, "Consumed", "timed_out")
+# ---
