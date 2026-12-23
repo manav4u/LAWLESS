@@ -251,7 +251,7 @@ def verify_provenance(
 
     expected_sources = (
         tuple(source_files) if source_files is not None
-        else tuple(sources)
+        else SOURCE_FILES
     )
     if set(sources) != set(expected_sources):
         _failure(failures, "source_set_mismatch",
