@@ -268,6 +268,15 @@ def verify_execution_receipt(
             _failure(failures, "authorization_identity_mismatch",
                      "C4 authorization file hash differs")
         approval = _read_json(Path(authorization_path))
+        if not isinstance(approval, dict):
+            raise ValueError("C4 authorization must be a JSON object")
+
+        if approval.get("authorized") is not True:
+            _failure(
+                failures,
+                "authorization_not_approved",
+                "C4 authorization must explicitly declare authorized=true",
+            )
 
         if approval.get("experiment_manifest_sha256") != record.get(
             "experiment_manifest_sha256"
@@ -280,6 +289,8 @@ def verify_execution_receipt(
             _failure(failures, "authorization_budget_mismatch",
                      "C4 authorized budget differs from receipt")
         checkout = record.get("checkout", {})
+        if not isinstance(checkout, dict):
+            checkout = {}
         if approval.get("checkout_commit") != checkout.get("commit"):
             _failure(failures, "authorization_commit_mismatch",
                      "C4 authorization targets another checkout")
