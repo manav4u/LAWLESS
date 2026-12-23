@@ -1,3 +1,4 @@
+import hashlib
 import json
 
 
@@ -156,3 +157,29 @@ def test_malformed_provenance_is_rejected(make_record):
     report = _verify(root, evidence)
     assert not report["valid"]
     assert report["failures"][0]["code"] == "provenance_unreadable"
+
+def test_empty_sources_map_rejected_without_explicit_list(make_record):
+    root, evidence, create = make_record
+    create()
+    manifest_path = evidence / "provenance.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["sources"] = {}
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    report = provenance.verify_provenance(manifest_path, root, evidence)
+    assert report["valid"] is False
+    failure_codes = {failure["code"] for failure in report["failures"]}
+    assert "source_set_mismatch" in failure_codes
+
+def test_swapped_sources_map_rejected_without_explicit_list(make_record):
+    root, evidence, create = make_record
+    create()
+    unrelated = evidence / "unrelated.txt"
+    unrelated.write_text("unrelated source", encoding="utf-8")
+    manifest_path = evidence / "provenance.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["sources"] = {"unrelated.txt": hashlib.sha256(unrelated.read_bytes()).hexdigest()}
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    report = provenance.verify_provenance(manifest_path, root, evidence)
+    assert report["valid"] is False
+    failure_codes = {failure["code"] for failure in report["failures"]}
+    assert "source_set_mismatch" in failure_codes
