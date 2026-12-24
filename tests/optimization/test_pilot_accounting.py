@@ -170,3 +170,27 @@ def test_restore_reports_a_malformed_active_candidate_as_value_error(active_cand
 
     with pytest.raises(ValueError):
         RecoveryAccounting.restore(snapshot)
+
+
+def test_episode_start_rejects_recorded_fitness():
+    a = RecoveryAccounting()
+    a.candidate_start("c1")
+    a.episode_start(11)
+    result = dict(seed=11, success=True, steps=5)
+    a.episode_complete(result)
+    a.fitness_recorded(1.25)
+    with pytest.raises(ValueError):
+        a.episode_start(12)
+
+
+def test_episode_start_after_commit_round_trips():
+    a = RecoveryAccounting()
+    a.candidate_start("c1")
+    a.episode_start(11)
+    a.episode_complete(dict(seed=11, success=True, steps=5))
+    a.fitness_recorded(1.25)
+    a.candidate_committed()
+    snapshot = a.snapshot()
+    restored = RecoveryAccounting.restore(snapshot)
+    assert restored.snapshot() == snapshot
+    restored.candidate_start("c2")
