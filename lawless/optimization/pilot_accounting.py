@@ -41,6 +41,8 @@ class RecoveryAccounting:
     def episode_start(self, seed):
         if self.active_candidate is None:
             raise ValueError("No active candidate")
+        if self.active_candidate["fitness_recorded"]:
+            raise ValueError("Cannot start episode after fitness recorded")
         if self.active_episode is not None:
             raise ValueError("Episode already active")
         if isinstance(seed, bool) or not isinstance(seed, int):
@@ -52,6 +54,8 @@ class RecoveryAccounting:
     def episode_complete(self, result):
         if self.active_episode is None:
             raise ValueError("No active episode")
+        if self.active_candidate["fitness_recorded"]:
+            raise ValueError("Cannot complete episode after fitness recorded")
         if not isinstance(result, dict):
             raise ValueError("Invalid episode result")
 
