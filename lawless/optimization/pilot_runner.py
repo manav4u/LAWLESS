@@ -115,7 +115,11 @@ def _normalize_schedule(schedule):
             )
             or len(set(values)) != len(values)
         ):
-            raise ValueError(f"Invalid schedule field: {name}")
+            raise ValueError("Invalid schedule field: " + name)
+
+    overlap = sorted(set(result["search_seeds"]) & set(result["heldout_seeds"]))
+    if overlap:
+        raise ValueError("Overlapping search and heldout seeds: " + str(overlap))
 
     # Require canonical JSON-serializable primitive values.
     result["sigma"] = float(result["sigma"])
