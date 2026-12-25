@@ -212,20 +212,21 @@ def test_invalid_terminal_status_is_rejected(tmp_path, monkeypatch):
         session.close()
 
 
-def test_usage_over_allowance_fails_without_usage_or_refund(
-    tmp_path, monkeypatch
-):
+def test_usage_over_allowance_is_capped_and_flagged(tmp_path, monkeypatch):
     session = prepare(tmp_path, monkeypatch)
     try:
-        with pytest.raises(CampaignIntegrityError):
-            session.finish(
-                "failed",
-                actual_units=session.reservation.allowance_units + 1,
-            )
-
-        assert not session.already_terminal
-        assert session.accounting.ledger.cumulative_reserved_units == 1_000_000
-        assert session.accounting.ledger.cumulative_actual_units == 0
+        allowance = session.reservation.allowance_units
+        measured = allowance + 1
+        usage = session.finish("failed", actual_units=measured)
+        assert usage.actual_units == allowance
+        assert usage.terminal_status == "failed"
+        assert usage.measurement_source.endswith(
+            ":overrun:measured_units=" + str(measured)
+        )
+        ledger = session.accounting.ledger
+        assert ledger.cumulative_actual_units == allowance
+        assert ledger.cumulative_reserved_units == 1_000_000
+        assert len(ledger.usages) == 1
     finally:
         session.close()
 
