@@ -111,6 +111,20 @@ def test_resume_identity_rejects_mismatch(field, value):
         verify_resume_identity(payload, expected)
 
 
+def test_verify_resume_identity_rejects_empty_expectation():
+    payload = checkpoint_identity(dict(
+        experiment_id="pilot-1",
+        manifest_sha256="a" * 64,
+        checkout_commit="bb1d558",
+        source_sha256="b" * 64,
+        schedule_manifest_sha256="c" * 64,
+    ))
+    with pytest.raises(
+        ValueError, match="Checkpoint identity expectation is empty"
+    ):
+        verify_resume_identity(payload, dict())
+
+
 def test_require_checkpoint_fields():
     payload = {"a": 1, "b": 2}
     require_checkpoint_fields(payload, ["a", "b"])
