@@ -378,3 +378,15 @@ def test_evidence_integrity_rejects_path_traversal(
 
     assert report["valid"] is False
     assert report["failures"]
+
+
+def test_evidence_rejects_tampered_schedule_digest(tmp_path, authorized, schedule):
+    run(tmp_path, fake_episode, schedule)
+    evidence_dir = tmp_path / "run"
+    manifest_path = evidence_dir / "evidence_manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["schedule_sha256"] = "0" * 64
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    result = orchestrator.verify_comparison_evidence(evidence_dir)
+    assert result["valid"] is False
+    assert "Evidence schedule identity mismatch" in result["failures"]
