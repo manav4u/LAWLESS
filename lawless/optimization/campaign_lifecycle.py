@@ -428,6 +428,16 @@ class _ProcessLock:
         self.release()
 
 
+def _charge_usage(actual_units, allowance_units, measurement_source):
+    charged_units = min(actual_units, allowance_units)
+    if actual_units == charged_units:
+        return charged_units, measurement_source
+    return (
+        charged_units,
+        measurement_source + ":overrun:measured_units=" + str(actual_units),
+    )
+
+
 def derive_campaign_identity(
     *,
     manifest_sha256: str,
@@ -703,12 +713,11 @@ class CampaignRunSession:
                 raise ValueError("actual_units must be a nonnegative integer")
             measurement_source = "explicit-unit-input"
 
-        if actual_units > self.reservation.allowance_units:
-            raise CampaignIntegrityError(
-                "Measured usage exceeds reserved allowance; "
-                "reservation remains charged and no usage is committed"
-            )
-
+        actual_units, measurement_source = _charge_usage(
+            actual_units,
+            self.reservation.allowance_units,
+            measurement_source,
+        )
         return self.accounting.record_usage(
             reservation_id=self.reservation.reservation_id,
             actual_units=actual_units,
@@ -1203,10 +1212,11 @@ class CampaignRunSession:
                 )
             measurement_source = "explicit-unit-input"
 
-        if actual_units > self.reservation.allowance_units:
-            raise CampaignIntegrityError(
-                "Measured usage exceeds reserved allowance"
-            )
+        actual_units, measurement_source = _charge_usage(
+            actual_units,
+            self.reservation.allowance_units,
+            measurement_source,
+        )
 
         descriptor = {
             "schema": FINALIZATION_SCHEMA,
@@ -1661,6 +1671,12 @@ def prepare_campaign_run(
         raise CampaignLifecycleError(
             "Run allowance exceeds reserved allowance"
         )
+    if "wall_seconds" in schedule:
+        wall_units = elapsed_to_units(schedule["wall_seconds"])
+        if reservation_allowance_units < wall_units:
+            raise CampaignLifecycleError(
+                "Run allowance is below the schedule wall budget"
+            )
 
     manifest_sha256 = planned_identity()
     schedule_sha256 = schedule_identity(schedule, candidate_budget)
