@@ -730,3 +730,14 @@ def test_runner_candidate_ids_and_generations_match_timing_records(
     assert heldout["method"] == "GA"
     assert heldout["generation"] is None
     assert heldout["status"] == "returned"
+
+
+def test_normalize_schedule_rejects_overlapping_seeds():
+    schedule = dict(pilot_runner.PRODUCTION_SCHEDULE)
+    schedule["search_seeds"] = [11, 12]
+    schedule["heldout_seeds"] = [12, 13]
+    with pytest.raises(
+        ValueError, match="Overlapping search and heldout seeds"
+    ) as exc:
+        pilot_runner._normalize_schedule(schedule)
+    assert "[12]" in str(exc.value)
