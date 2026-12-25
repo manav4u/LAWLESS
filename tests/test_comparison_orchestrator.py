@@ -390,3 +390,12 @@ def test_evidence_rejects_tampered_schedule_digest(tmp_path, authorized, schedul
     result = orchestrator.verify_comparison_evidence(evidence_dir)
     assert result["valid"] is False
     assert "Evidence schedule identity mismatch" in result["failures"]
+
+
+def test_normalize_schedule_rejects_overlapping_seeds():
+    from lawless.optimization import comparison_orchestrator
+    schedule = dict(comparison_orchestrator.DEFAULT_SCHEDULE)
+    schedule.update(search_seeds=[11, 23, 37], heldout_seeds=[11, 211, 307])
+    with pytest.raises(ValueError) as exc:
+        comparison_orchestrator.normalize_schedule(schedule)
+    assert str(exc.value) == "Overlapping search and heldout seeds: [11]"
