@@ -102,10 +102,17 @@ def checkpoint_identity(payload):
     return {key: payload.get(key) for key in fields}
 
 def verify_resume_identity(payload, expected):
+    if not expected:
+        raise ValueError("Checkpoint identity expectation is empty")
     actual = checkpoint_identity(payload)
+    unknown = sorted(set(expected) - set(actual))
+    if unknown:
+        raise ValueError(
+            "Unknown checkpoint identity keys: " + str(unknown)
+        )
     for key, value in expected.items():
         if actual.get(key) != value:
-            raise ValueError(f"Checkpoint identity mismatch: {key}")
+            raise ValueError("Checkpoint identity mismatch: " + str(key))
     return True
 
 
