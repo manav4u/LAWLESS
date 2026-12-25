@@ -101,6 +101,9 @@ def normalize_schedule(schedule=None):
         or len(set(result["heldout_seeds"])) != len(result["heldout_seeds"])
     ):
         raise ValueError("Seed schedules must be nonempty and unique")
+    overlap = sorted(set(result["search_seeds"]) & set(result["heldout_seeds"]))
+    if overlap:
+        raise ValueError("Overlapping search and heldout seeds: " + str(overlap))
 
     for field in ("generations", "population", "seed"):
         value = result[field]
