@@ -607,6 +607,24 @@ def verify_comparison_evidence(output_dir):
         if seen != required:
             raise ValueError("Evidence inventory mismatch")
 
+        results = json.loads(
+            (root / "results.json").read_text(encoding="utf-8")
+        )
+        schedule_digest = manifest.get("schedule_sha256")
+        if (
+            not isinstance(schedule_digest, str)
+            or len(schedule_digest) != 64
+            or any(
+                c not in "0123456789abcdefABCDEF"
+                for c in schedule_digest
+            )
+            or not isinstance(results, dict)
+            or results.get("schedule_manifest") is None
+            or schedule_digest
+            != _hash_value(results.get("schedule_manifest"))
+        ):
+            raise ValueError("Evidence schedule identity mismatch")
+
         return {
             "valid": True,
             "files_verified": len(seen),
