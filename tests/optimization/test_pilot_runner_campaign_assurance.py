@@ -49,8 +49,8 @@ def campaign_args(tmp_path):
             "population": 1,
             "sigma": 0.1,
         },
-        "compute_limit_units": 10_000_000,
-        "reservation_allowance_units": 1_000_000,
+        "compute_limit_units": 10_000_000_000,
+        "reservation_allowance_units": 7_200_000_000,
     }
 
 
