@@ -175,3 +175,27 @@ def test_deterministic_report_and_evidence_preservation(package):
              for p in root.iterdir()}
     assert first == second
     assert before == after
+
+
+def test_repackaged_experiment_cannot_receive_conflicting_decision(
+    package, tmp_path
+):
+    root, manifest, archive, _ = package
+    create(package, "rejected")
+    rejected_path = root.parent / "decision.json"
+
+    rebuilt = tmp_path / "repackaged.zip"
+    with zipfile.ZipFile(
+        rebuilt, "w", compression=zipfile.ZIP_DEFLATED
+    ) as zf:
+        zf.writestr("package_manifest.json", manifest.read_bytes())
+
+    with pytest.raises(ValueError, match="Conflicting acceptance decisions"):
+        mod.create_acceptance_decision(
+            root, manifest, rebuilt, tmp_path / "decision2.json",
+            tmp_path / "report2.json",
+            decision="accepted", decision_maker="reviewer-1",
+            timestamp_utc="2026-11-28T11:00:00Z",
+            rationale="Second decision on the same experiment",
+            existing_decision_paths=[rejected_path],
+        )
