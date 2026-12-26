@@ -89,11 +89,7 @@ def _validate_identity(identity: dict) -> dict:
     return identity
 
 def _decision_identity(record: dict) -> tuple:
-    return (
-        record.get("experiment_id"),
-        record.get("package_manifest_sha256"),
-        record.get("zip_sha256"),
-    )
+    return (record.get("experiment_id"),)
 
 
 
