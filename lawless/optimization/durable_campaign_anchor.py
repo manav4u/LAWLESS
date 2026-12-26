@@ -101,6 +101,20 @@ def validate_timing_record(record: dict) -> int:
         if isinstance(value, bool) or not isinstance(value, expected):
             raise ValueError(f"Invalid timing field: {name}")
 
+    started = float(record["started_epoch"])
+    ended = float(record["ended_epoch"])
+    elapsed = float(elapsed)
+
+    if not math.isfinite(started) or not math.isfinite(ended):
+        raise ValueError("Epoch timestamps must be finite")
+
+    if ended < started:
+        raise ValueError("ended_epoch must not precede started_epoch")
+
+    wall_elapsed = ended - started
+    if abs(elapsed - wall_elapsed) > 5.0:
+        raise ValueError("elapsed_seconds disagrees with epoch timestamps")
+
     if record["phase"] not in ("search", "heldout"):
         raise ValueError("Invalid phase")
     if record["status"] not in ("returned", "error"):
