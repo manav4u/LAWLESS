@@ -884,3 +884,21 @@ def test_tolerant_read_does_not_allow_reconciliation_with_pending(tmp_path):
         a.reconcile_committed_head()
 
     assert a._read_head()["record"] == committed
+
+
+def test_timing_record_rejects_elapsed_mismatch():
+    record = dict(
+        candidate_id="candidate-1",
+        phase="search",
+        method="GA",
+        seed=11,
+        generation=0,
+        started_epoch=1000.0,
+        ended_epoch=8200.0,
+        elapsed_seconds=0.001,
+        status="returned",
+        error=None,
+    )
+
+    with pytest.raises(ValueError, match="elapsed_seconds disagrees"):
+        validate_timing_record(record)
