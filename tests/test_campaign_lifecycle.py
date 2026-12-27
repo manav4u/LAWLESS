@@ -642,3 +642,50 @@ def test_finalization_manifest_path_traversal_fails_closed(
             )
     finally:
         session.close()
+
+
+def test_orphan_finalization_marker_is_discarded_and_run_can_finish(
+    tmp_path, monkeypatch
+):
+    from lawless.optimization.durable_campaign_anchor import (
+        DurableCampaignAnchor,
+    )
+
+    session = prepare(tmp_path, monkeypatch)
+    original_append = DurableCampaignAnchor._append_journal
+
+    def interrupt_finalization(self, *args, **kwargs):
+        raise KeyboardInterrupt("simulated crash before journal append")
+
+    monkeypatch.setattr(
+        DurableCampaignAnchor,
+        "_append_journal",
+        interrupt_finalization,
+    )
+
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            session.prepare_finalization("failed", actual_units=250_000)
+        assert session.accounting.anchor.pending_path.exists()
+    finally:
+        monkeypatch.setattr(
+            DurableCampaignAnchor,
+            "_append_journal",
+            original_append,
+        )
+        session.close()
+
+    reopened = prepare(tmp_path, monkeypatch)
+    try:
+        assert reopened.accounting is not None
+        assert reopened.accounting.anchor is not None
+        assert not reopened.accounting.anchor.pending_path.exists()
+        reopened.finish("failed", actual_units=250_000)
+        ledger = reopened.accounting.ledger
+        assert len(ledger.usages) == 1
+        assert ledger.usages[0].actual_units == 250_000
+        assert ledger.cumulative_actual_units == 250_000
+        assert ledger.cumulative_reserved_units == 1_000_000
+        assert not reopened.accounting.anchor.pending_path.exists()
+    finally:
+        reopened.close()
