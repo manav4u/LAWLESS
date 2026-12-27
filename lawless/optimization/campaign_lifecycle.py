@@ -1767,6 +1767,28 @@ def prepare_campaign_run(
                     marker.get("operation_id")
                 )
 
+                if descriptor is not None:
+                    journal = anchor._read_journal()
+                    journal_has_operation = any(
+                        isinstance(entry, dict)
+                        and entry.get("operation_id")
+                        == marker.get("operation_id")
+                        for entry in journal
+                    )
+
+                    if not journal_has_operation:
+                        head = anchor._read_head()
+                        if (
+                            marker.get("previous_journal_hash")
+                            != head.get("journal_hash")
+                        ):
+                            raise CampaignIntegrityError(
+                                "Orphan pending marker predecessor mismatch"
+                            )
+
+                        anchor._cleanup_pending_marker()
+                        descriptor = None
+
             if descriptor is None:
                 # No recognized finalization marker: preserve the strict
                 # normal initialization/reopen behavior. In particular,
