@@ -239,9 +239,33 @@ def test_prepare_journal_append_crash_never_advances_committed_head(
         first.close()
 
     # An orphan marker must never be mistaken for a committed operation.
-    # Recovery may reject an ambiguous state, but must not invent usage.
-    with pytest.raises(Exception):
-        prepare(tmp_path, monkeypatch)
+    # The lifecycle discards a marker whose operation never reached the
+    # journal, so the campaign stays open rather than wedging. The head,
+    # the journal and the ledger must be untouched: recovery may never
+    # invent usage.
+    reopened = prepare(tmp_path, monkeypatch)
+
+    try:
+        assert reopened.accounting is not None
+        assert reopened.accounting.anchor is not None
+        assert not reopened.accounting.anchor.pending_path.exists()
+        assert reopened.accounting.ledger.version == initial_version
+        assert reopened.accounting.ledger.usages == ()
+        assert reopened.accounting.ledger.cumulative_actual_units == 0
+        assert (
+            reopened.accounting.ledger.cumulative_reserved_units
+            == 1_000_000
+        )
+
+        reopened.finish("interrupted", actual_units=175)
+
+        ledger = reopened.accounting.ledger
+        assert len(ledger.usages) == 1
+        assert ledger.usages[0].actual_units == 175
+        assert ledger.cumulative_actual_units == 175
+        assert ledger.cumulative_reserved_units == 1_000_000
+    finally:
+        reopened.close()
 
 
 def test_commit_retry_does_not_duplicate_accounting(tmp_path, monkeypatch):
