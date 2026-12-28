@@ -65,8 +65,10 @@ def evidence(tmp_path):
             "schema_version": 1,
             "experiment_manifest_sha256": identity,
             "authorization_sha256": sha(auth_path.read_bytes()),
-            "checkout_commit": "abc123",
-            "checkout_branch": "controllers/test",
+            "checkout": {
+                "commit": "abc123",
+                "branch": "controllers/test",
+            },
             "authorized_candidate_evaluations": 30,
             "consumed_candidate_evaluations": 24,
             "terminal_status": "completed",
@@ -258,6 +260,17 @@ def test_path_traversal_rejected():
     ("c4_authorization", "max_candidate_evaluations", 20),
     ("c5_receipt", "consumed_candidate_evaluations", 31),
     ("c5_receipt", "terminal_status", "unknown"),
+    (
+        "c5_receipt",
+        "checkout",
+        {"commit": "different", "branch": "controllers/test"},
+    ),
+    (
+        "c5_receipt",
+        "checkout",
+        {"commit": "abc123", "branch": "other"},
+    ),
+    ("c5_receipt", "checkout", "abc123"),
 ])
 def test_cross_stage_inconsistency_rejected(
     tmp_path, evidence, stage, field, value
@@ -270,6 +283,112 @@ def test_cross_stage_inconsistency_rejected(
 
     with pytest.raises(ValueError):
         create_evidence_package(root, artifacts, tmp_path / "out")
+
+
+def test_missing_checkout_object_rejected(tmp_path, evidence):
+    root, artifacts = evidence
+    doc = json.loads(Path(artifacts["c5_receipt"]).read_text())
+    doc.pop("checkout")
+    write_json(artifacts["c5_receipt"], doc)
+
+    with pytest.raises(ValueError) as excinfo:
+        create_evidence_package(root, artifacts, tmp_path / "out")
+
+    assert "C5 checkout missing or invalid" in str(excinfo.value)
+
+
+def test_receipt_from_the_real_producer_packages(tmp_path):
+    import subprocess
+
+    from lawless.optimization import execution_receipt as receipts
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    for command in (
+        ["git", "init", "-q", "-b", "main"],
+        ["git", "config", "user.email", "runner@example.com"],
+        ["git", "config", "user.name", "runner"],
+    ):
+        subprocess.run(command, cwd=repo, check=True)
+    (repo / "README.md").write_text("evidence package probe\n")
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "init"], cwd=repo, check=True)
+    commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=repo, capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    branch = subprocess.run(
+        ["git", "branch", "--show-current"],
+        cwd=repo, capture_output=True, text=True, check=True,
+    ).stdout.strip()
+
+    root = repo / "S1" / "evidence"
+    root.mkdir(parents=True)
+    c1 = {"schema_version": 1, "seeds": [11], "methods": ["ga"]}
+    identity = sha(_json_bytes(c1))
+    write_json(root / "manifest.json", c1)
+    write_json(root / "authorization.json", {
+        "schema_version": 1,
+        "authorized": True,
+        "experiment_manifest_sha256": identity,
+        "checkout_commit": commit,
+        "max_candidate_evaluations": 30,
+    })
+    write_json(root / "gate_decision.json", {
+        "authorized": True,
+        "checkout_commit": commit,
+        "experiment_manifest_sha256": identity,
+        "authorized_candidate_evaluations": 30,
+    })
+    write_json(root / "c2.json", {"valid": True})
+    write_json(root / "c3.json", {
+        "schema_version": 1,
+        "experiment": {"manifest_sha256": identity},
+        "git": {"commit": commit, "branch": branch},
+        "verified": True,
+    })
+    write_json(root / "summary.json", {"results": []})
+    write_json(root / "metrics.json", {"generations": []})
+    (root / "summary.csv").write_text("a,b\n")
+    (root / "metrics.csv").write_text("a,b\n")
+
+    receipts.create_execution_receipt(
+        repo_root=repo,
+        evidence_dir=root,
+        authorization_path=root / "authorization.json",
+        artifact_paths=[
+            "manifest.json", "summary.json", "metrics.json",
+            "summary.csv", "metrics.csv",
+        ],
+        consumed_budget=24,
+        started_utc="2026-12-28T09:00:00Z",
+        ended_utc="2026-12-28T10:00:00Z",
+        terminal_status="failed",
+        receipt_path=root / "execution_receipt.json",
+    )
+    write_json(root / "c5_verification_report.json", {
+        "valid": True,
+        "terminal_status": "failed",
+    })
+
+    artifacts = {
+        "c1_manifest": root / "manifest.json",
+        "c1_summary": root / "summary.json",
+        "c1_metrics": root / "metrics.json",
+        "c1_summary_csv": root / "summary.csv",
+        "c1_metrics_csv": root / "metrics.csv",
+        "c2_report": root / "c2.json",
+        "c3_provenance": root / "c3.json",
+        "c4_authorization": root / "authorization.json",
+        "c4_gate_decision": root / "gate_decision.json",
+        "c5_receipt": root / "execution_receipt.json",
+        "c5_verification_report": root / "c5_verification_report.json",
+    }
+
+    output = create_evidence_package(root, artifacts, tmp_path / "out")
+
+    assert output["verification"]["valid"] is True
+    assert Path(output["zip_path"]).is_file()
 
 
 def test_failed_stage_reports_rejected(tmp_path, evidence):
