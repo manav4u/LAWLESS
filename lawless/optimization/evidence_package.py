@@ -156,10 +156,14 @@ def _audit(root, entries):
         errors.append("C5 manifest identity mismatch")
     if receipt.get("authorization_sha256") != entries["c4_authorization"]["sha256"]:
         errors.append("C5 authorization hash mismatch")
-    if receipt.get("checkout_commit") != commit:
-        errors.append("C5 checkout commit mismatch")
-    if receipt.get("checkout_branch") != branch:
-        errors.append("C5 checkout branch mismatch")
+    checkout = receipt.get("checkout")
+    if not isinstance(checkout, dict):
+        errors.append("C5 checkout missing or invalid")
+    else:
+        if checkout.get("commit") != commit:
+            errors.append("C5 checkout commit mismatch")
+        if checkout.get("branch") != branch:
+            errors.append("C5 checkout branch mismatch")
 
     authorized = receipt.get("authorized_candidate_evaluations")
     consumed = receipt.get("consumed_candidate_evaluations")
