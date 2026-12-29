@@ -5,6 +5,8 @@ import json
 import zipfile
 from pathlib import Path, PurePosixPath
 
+from lawless.optimization.canonical import canonical_sha256
+
 
 SCHEMA_VERSION = 1
 REQUIRED = (
@@ -106,7 +108,7 @@ def _audit(root, entries):
         return errors, {}
 
     c1 = docs["c1_manifest"]
-    identity = _sha(_json_bytes(c1))
+    identity = canonical_sha256(c1)
 
     c2, c3 = docs["c2_report"], docs["c3_provenance"]
     if c2.get("valid") is not True:
