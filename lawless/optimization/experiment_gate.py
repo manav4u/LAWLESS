@@ -8,19 +8,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from lawless.optimization.canonical import canonical_sha256
+
 
 SCHEMA_VERSION = 1
 
 def _canonical_hash(value: Any) -> str:
-    payload = json.dumps(
-        value, sort_keys=True, separators=(",", ":"),
-        ensure_ascii=False, allow_nan=False,
-    ).encode("utf-8")
-    return hashlib.sha256(payload).hexdigest()
-
-
-
-
+    """Delegate to the one canonical manifest hash used across the chain."""
+    return canonical_sha256(value)
 def _read_json(path: str | Path) -> Any:
     with Path(path).open("r", encoding="utf-8") as stream:
         return json.load(stream)
