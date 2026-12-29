@@ -108,6 +108,7 @@ def _audit(root, entries):
         return errors, {}
 
     c1 = docs["c1_manifest"]
+    # Binding invariant: docs/verification_binding_invariant.md - a report must name the subject it verifies.
     identity = canonical_sha256(c1)
 
     c2, c3 = docs["c2_report"], docs["c3_provenance"]
