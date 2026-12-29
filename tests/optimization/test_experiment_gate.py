@@ -38,7 +38,10 @@ def setup_gate(tmp_path, monkeypatch):
     (evidence / "manifest.json").write_text(json.dumps(manifest))
     identity = gate._canonical_hash(manifest)
     (evidence / "provenance.json").write_text("{}")
-    (evidence / "c2.json").write_text('{"valid": true}')
+    (evidence / "c2.json").write_text(json.dumps({
+        "valid": True,
+        "manifest_identity": identity,
+    }))
     (evidence / "authorization.json").write_text("{}")
     monkeypatch.setattr(gate, "_verify_c3", lambda *a: (True, ""))
 
@@ -72,6 +75,39 @@ def setup_gate(tmp_path, monkeypatch):
 
     approval()
     return root, evidence, approval, inspect, commit
+
+def test_c2_report_without_identity_is_rejected(setup_gate):
+    _, evidence, _, inspect, _ = setup_gate
+    (evidence / "c2.json").write_text('{"valid": true}')
+
+    result = inspect()
+
+    assert result["authorized"] is False
+    assert result["failures"][0]["code"] == "c2_validation_failed"
+    assert "missing manifest_identity" in result["failures"][0]["detail"]
+
+
+def test_c2_report_from_another_experiment_is_rejected(setup_gate):
+    _, evidence, _, inspect, _ = setup_gate
+    (evidence / "c2.json").write_text(json.dumps({
+        "valid": True,
+        "manifest_identity": "0" * 64,
+    }))
+
+    result = inspect()
+
+    assert result["authorized"] is False
+    assert result["failures"][0]["code"] == "c2_validation_failed"
+    assert "manifest_identity mismatch" in result["failures"][0]["detail"]
+
+
+def test_c2_report_with_matching_identity_is_accepted(setup_gate):
+    _, _, _, inspect, _ = setup_gate
+
+    result = inspect()
+
+    assert result["authorized"] is True
+
 
 def test_valid_authorization_allows_dry_run(setup_gate):
     _, _, _, inspect, _ = setup_gate
@@ -114,6 +150,12 @@ def test_invalid_c3_provenance_is_rejected(setup_gate, monkeypatch):
 def test_changed_manifest_is_rejected(setup_gate):
     _, evidence, _, inspect, _ = setup_gate
     (evidence / "manifest.json").write_text('{"seed": 99}')
+    # The C2 report follows the manifest it validated, so that the
+    # authorization binding is the check this test exercises.
+    (evidence / "c2.json").write_text(json.dumps({
+        "valid": True,
+        "manifest_identity": gate._canonical_hash({"seed": 99}),
+    }))
     result = inspect()
     assert not result["authorized"]
     assert result["failures"][0]["code"] == "experiment_identity_mismatch"
