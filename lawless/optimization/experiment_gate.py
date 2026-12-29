@@ -55,6 +55,7 @@ def _deny(code: str, detail: str) -> dict[str, Any]:
         "failures": [{"code": code, "detail": detail}],
     }
 
+# Binding invariant: docs/verification_binding_invariant.md - a report must name the subject it verifies.
 def _report_ok(
     path: str | Path, label: str, expected_manifest_identity: str
 ) -> tuple[bool, str]:
