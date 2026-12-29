@@ -17,6 +17,10 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def ep_identity(manifest):
+    return sha(_json_bytes(manifest))
+
+
 def write_json(path, value):
     path.write_bytes(_json_bytes(value) + b"\n")
     return path
@@ -44,7 +48,7 @@ def evidence(tmp_path):
         "c1_manifest": c1,
         "c1_summary": {"results": []},
         "c1_metrics": {"generations": []},
-        "c2_report": {"valid": True},
+        "c2_report": {"valid": True, "manifest_identity": identity},
         "c3_provenance": {
             "schema_version": 1,
             "experiment": {"manifest_sha256": identity},
@@ -340,7 +344,10 @@ def test_receipt_from_the_real_producer_packages(tmp_path):
         "experiment_manifest_sha256": identity,
         "authorized_candidate_evaluations": 30,
     })
-    write_json(root / "c2.json", {"valid": True})
+    write_json(root / "c2.json", {
+        "valid": True,
+        "manifest_identity": ep_identity(c1),
+    })
     write_json(root / "c3.json", {
         "schema_version": 1,
         "experiment": {"manifest_sha256": identity},
@@ -389,6 +396,30 @@ def test_receipt_from_the_real_producer_packages(tmp_path):
 
     assert output["verification"]["valid"] is True
     assert Path(output["zip_path"]).is_file()
+
+
+def test_c2_manifest_identity_mismatch_rejected(tmp_path, evidence):
+    root, artifacts = evidence
+    doc = json.loads(Path(artifacts["c2_report"]).read_text())
+    doc["manifest_identity"] = "0" * 64
+    write_json(artifacts["c2_report"], doc)
+
+    with pytest.raises(ValueError) as excinfo:
+        create_evidence_package(root, artifacts, tmp_path / "out")
+
+    assert "C2 manifest identity mismatch" in str(excinfo.value)
+
+
+def test_c2_manifest_identity_missing_rejected(tmp_path, evidence):
+    root, artifacts = evidence
+    doc = json.loads(Path(artifacts["c2_report"]).read_text())
+    doc.pop("manifest_identity")
+    write_json(artifacts["c2_report"], doc)
+
+    with pytest.raises(ValueError) as excinfo:
+        create_evidence_package(root, artifacts, tmp_path / "out")
+
+    assert "C2 manifest identity is missing" in str(excinfo.value)
 
 
 def test_failed_stage_reports_rejected(tmp_path, evidence):
