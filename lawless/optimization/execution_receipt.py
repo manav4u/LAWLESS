@@ -393,6 +393,14 @@ def _verify_remaining(
             if not isinstance(report, dict) or report.get("valid") is not True:
                 _failure(failures, "c2_validation_failed",
                          "C2 report does not declare valid=true")
+            elif report.get("manifest_identity") != record.get(
+                "experiment_manifest_sha256"
+            ):
+                _failure(
+                    failures,
+                    "c2_manifest_identity_mismatch",
+                    "C2 report manifest identity does not match receipt",
+                )
         except (OSError, ValueError, json.JSONDecodeError) as exc:
             _failure(failures, "c2_report_unreadable", str(exc))
 
