@@ -18,6 +18,8 @@ from lawless.optimization.compare import (
 )
 from lawless.optimization.evaluator import flatten_parameters
 from lawless.optimization.pilot_adapter import PilotAdapter, PilotTimeout
+
+from lawless.optimization.canonical import canonical_sha256
 from lawless.optimization.pilot_authorization import (
     inspect_authorization, planned_identity, planned_manifest,
     schedule_identity, write_json,
@@ -172,14 +174,8 @@ def utc_now():
 
 
 def _canonical_hash(value):
-    import hashlib
-    data = json.dumps(
-        value, sort_keys=True, separators=(",", ":"),
-        ensure_ascii=False, allow_nan=False,
-    ).encode("utf-8")
-    return hashlib.sha256(data).hexdigest()
-
-
+    """Delegate to the one canonical manifest hash used across the chain."""
+    return canonical_sha256(value)
 def _source_hashes(root):
     import hashlib
     result = {}
