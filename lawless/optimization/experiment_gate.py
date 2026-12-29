@@ -60,13 +60,19 @@ def _deny(code: str, detail: str) -> dict[str, Any]:
         "failures": [{"code": code, "detail": detail}],
     }
 
-def _report_ok(path: str | Path, label: str) -> tuple[bool, str]:
+def _report_ok(
+    path: str | Path, label: str, expected_manifest_identity: str
+) -> tuple[bool, str]:
     try:
         report = _read_json(path)
     except (OSError, json.JSONDecodeError) as exc:
         return False, f"{label} report unreadable: {exc}"
     if not isinstance(report, dict) or report.get("valid") is not True:
         return False, f"{label} report does not declare valid=true"
+    if "manifest_identity" not in report:
+        return False, f"{label} report missing manifest_identity"
+    if report["manifest_identity"] != expected_manifest_identity:
+        return False, f"{label} report manifest_identity mismatch"
     return True, ""
 
 def _verify_c3(
@@ -124,7 +130,7 @@ def authorize_experiment(
         return _deny("manifest_invalid", str(exc))
 
 
-    c2_ok, c2_error = _report_ok(c2_report_path, "C2")
+    c2_ok, c2_error = _report_ok(c2_report_path, "C2", identity)
     if not c2_ok:
         return _deny("c2_validation_failed", c2_error)
 
