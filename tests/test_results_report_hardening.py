@@ -226,3 +226,63 @@ def test_verify_results_report_rejects_extra_entries(
 
     assert verification["valid"] is False
     assert verification["failures"]
+
+
+def _rewrite_manifest(output, mutate):
+    path = output / report.MANIFEST_NAME
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    mutate(manifest)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+
+
+def test_verify_results_report_requires_the_input_reference(evidence, tmp_path):
+    output = tmp_path / "report"
+    report.build_results_report(evidence, output)
+
+    _rewrite_manifest(output, lambda manifest: manifest.pop("input_reference"))
+
+    verification = report.verify_results_report(output)
+
+    assert verification["valid"] is False
+    assert verification["failures"] == ["missing input_reference"]
+
+
+def test_verify_results_report_refuses_a_report_from_other_evidence(
+    evidence, tmp_path
+):
+    output = tmp_path / "report"
+    report.build_results_report(evidence, output)
+
+    def point_at_another_experiment(manifest):
+        reference = manifest["input_reference"]
+        reference["comparison_files"] = {
+            name: "f" * 64 for name in reference["comparison_files"]
+        }
+        reference["schedule_sha256"] = "0" * 64
+        reference["source_commits"] = {"C18": "deadbeef"}
+
+    _rewrite_manifest(output, point_at_another_experiment)
+
+    verification = report.verify_results_report(output, evidence)
+
+    assert verification["valid"] is False
+    assert verification["input_reference_verified"] is False
+    assert sorted(verification["failures"]) == [
+        "input file hash mismatch: evidence_manifest.json",
+        "input file hash mismatch: metrics.json",
+        "input file hash mismatch: results.json",
+        "input file hash mismatch: summary.json",
+        "input schedule hash mismatch",
+    ]
+
+
+def test_verify_results_report_binds_a_clean_report_to_its_evidence(
+    evidence, tmp_path
+):
+    output = tmp_path / "report"
+    report.build_results_report(evidence, output)
+
+    verification = report.verify_results_report(output, evidence)
+
+    assert verification["valid"] is True
+    assert verification["input_reference_verified"] is True
