@@ -389,6 +389,7 @@ def _verify_remaining(
 
     if record.get("terminal_status") == "completed":
         try:
+            # Binding invariant: docs/verification_binding_invariant.md - a report must name the subject it verifies.
             report = _read_json(Path(c2_report_path))
             if not isinstance(report, dict) or report.get("valid") is not True:
                 _failure(failures, "c2_validation_failed",
