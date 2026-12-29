@@ -111,6 +111,10 @@ def _audit(root, entries):
     c2, c3 = docs["c2_report"], docs["c3_provenance"]
     if c2.get("valid") is not True:
         errors.append("C2 validation report is not valid")
+    if "manifest_identity" not in c2:
+        errors.append("C2 manifest identity is missing")
+    elif c2["manifest_identity"] != identity:
+        errors.append("C2 manifest identity mismatch")
     if c3.get("schema_version") != 1:
         errors.append("unexpected C3 schema version")
     if c3.get("verified") is not True:
