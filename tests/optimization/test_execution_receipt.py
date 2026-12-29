@@ -47,7 +47,10 @@ def setup_receipt(tmp_path, monkeypatch):
     auth_path = evidence / "authorization.json"
     auth_path.write_text(json.dumps(authorization))
     (evidence / "result.json").write_text('{"fitness": 0.5}')
-    (evidence / "c2.json").write_text('{"valid": true}')
+    (evidence / "c2.json").write_text(json.dumps({
+        "valid": True,
+        "manifest_identity": identity,
+    }))
     (evidence / "provenance.json").write_text("{}")
     monkeypatch.setattr(
         receipt, "_git_identity",
@@ -195,7 +198,12 @@ def test_missing_c2_and_failed_c3_rejected(setup_receipt, monkeypatch):
     create()
     (evidence / "c2.json").write_text('{"valid": false}')
     assert not verify()["valid"]
-    (evidence / "c2.json").write_text('{"valid": true}')
+    (evidence / "c2.json").write_text(json.dumps({
+        "valid": True,
+        "manifest_identity": receipt._canonical_hash(
+            json.loads((evidence / "manifest.json").read_text())
+        ),
+    }))
     monkeypatch.setattr(
         "lawless.optimization.provenance.verify_provenance",
         lambda *a: {"valid": False, "failures": [{"code": "hash"}]},
@@ -208,6 +216,36 @@ def test_malformed_receipt_rejected(setup_receipt):
     report = verify()
     assert not report["valid"]
     assert report["failures"][0]["code"] == "receipt_unreadable"
+
+def test_c2_report_from_another_manifest_rejected(setup_receipt):
+    _, evidence, create, verify = setup_receipt
+    create()
+    report = json.loads((evidence / "c2.json").read_text())
+    report["manifest_identity"] = "0" * 64
+    (evidence / "c2.json").write_text(json.dumps(report))
+
+    result = verify()
+
+    assert result["valid"] is False
+    assert "c2_manifest_identity_mismatch" in [
+        item["code"] for item in result["failures"]
+    ]
+
+
+def test_c2_report_without_manifest_identity_rejected(setup_receipt):
+    _, evidence, create, verify = setup_receipt
+    create()
+    report = json.loads((evidence / "c2.json").read_text())
+    report.pop("manifest_identity")
+    (evidence / "c2.json").write_text(json.dumps(report))
+
+    result = verify()
+
+    assert result["valid"] is False
+    assert "c2_manifest_identity_mismatch" in [
+        item["code"] for item in result["failures"]
+    ]
+
 
 def test_missing_c2_report_rejected(setup_receipt):
     _, evidence, create, verify = setup_receipt
