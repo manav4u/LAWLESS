@@ -28,6 +28,13 @@ OUTPUT_FILES = (
 
 MANIFEST_NAME = "results_manifest.json"
 
+COMPARISON_INPUT_FILES = (
+    "results.json",
+    "summary.json",
+    "metrics.json",
+    "evidence_manifest.json",
+)
+
 CSV_FIELDS = (
     "method",
     "status",
@@ -231,12 +238,7 @@ def _validate_comparison(root):
 
     input_files = {}
 
-    for filename in (
-        "results.json",
-        "summary.json",
-        "metrics.json",
-        "evidence_manifest.json",
-    ):
+    for filename in COMPARISON_INPUT_FILES:
         input_files[filename] = _sha256(
             (root / filename).read_bytes()
         )
@@ -716,7 +718,7 @@ def build_results_report(
         _json_bytes(manifest),
     )
 
-    verification = verify_results_report(output)
+    verification = verify_results_report(output, evidence_dir)
 
     if verification["valid"] is not True:
         raise RuntimeError(
@@ -732,10 +734,94 @@ def build_results_report(
     }
 
 
-def verify_results_report(output_dir):
-    """Verify the exact output inventory and every output SHA-256."""
+def _is_digest(value):
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(character in "0123456789abcdef" for character in value)
+    )
+
+
+def _reference_shape_failures(reference):
+    """Refuse a missing or malformed input_reference block."""
+    if reference is None:
+        return ["missing input_reference"]
+
+    if not isinstance(reference, dict) or set(reference) != {
+        "comparison_files",
+        "schedule_sha256",
+        "gpu_report_sha256",
+        "gpu_internal_sha256",
+        "source_commits",
+    }:
+        return ["invalid input_reference"]
+
+    files = reference["comparison_files"]
+
+    if (
+        not isinstance(files, dict)
+        or set(files) != set(COMPARISON_INPUT_FILES)
+        or any(not _is_digest(digest) for digest in files.values())
+    ):
+        return ["invalid input_reference"]
+
+    if not _is_digest(reference["schedule_sha256"]):
+        return ["invalid input_reference"]
+
+    for key in ("gpu_report_sha256", "gpu_internal_sha256"):
+        if reference[key] is not None and not _is_digest(reference[key]):
+            return ["invalid input_reference"]
+
+    commits = reference["source_commits"]
+
+    if not isinstance(commits, dict):
+        return ["invalid input_reference"]
+
+    for name, commit in commits.items():
+        if (
+            not isinstance(name, str)
+            or not name.strip()
+            or not isinstance(commit, str)
+            or not commit.strip()
+        ):
+            return ["invalid input_reference"]
+
+    return []
+
+
+def _reference_binding_failures(reference, evidence_dir):
+    """Recompute the subject the report names from the evidence itself."""
+    failures = []
+    root = Path(evidence_dir).resolve()
+
+    for filename in COMPARISON_INPUT_FILES:
+        try:
+            actual = _sha256((root / filename).read_bytes())
+        except OSError:
+            failures.append(f"input file unreadable: {filename}")
+            continue
+        if actual != reference["comparison_files"][filename]:
+            failures.append(f"input file hash mismatch: {filename}")
+
+    try:
+        results = _load_json(root / "results.json")
+        schedule_manifest = results["schedule_manifest"]
+        actual_schedule = _sha256(_canonical(schedule_manifest))
+    except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError):
+        failures.append("input schedule unreadable")
+    else:
+        if actual_schedule != reference["schedule_sha256"]:
+            failures.append("input schedule hash mismatch")
+
+    return failures
+
+
+def verify_results_report(output_dir, evidence_dir=None):
+    """Verify the output inventory, every output SHA-256, and the binding to the
+    evidence the report declares in input_reference."""
 
     root = Path(output_dir).resolve()
+    reference_verified = None
 
     try:
         manifest_path = root / MANIFEST_NAME
@@ -780,9 +866,7 @@ def verify_results_report(output_dir):
                 raise ValueError("Output file missing or unsafe")
 
             if (
-                not isinstance(digest, str)
-                or len(digest) != 64
-                or any(c not in "0123456789abcdef" for c in digest)
+                not _is_digest(digest)
                 or _sha256(path.read_bytes()) != digest
             ):
                 raise ValueError(f"Output hash mismatch: {relative}")
@@ -804,9 +888,34 @@ def verify_results_report(output_dir):
         if seen != set(OUTPUT_FILES):
             raise ValueError("Output inventory mismatch")
 
+        reference = manifest.get("input_reference")
+        reference_failures = _reference_shape_failures(reference)
+
+        if reference_failures:
+            return {
+                "valid": False,
+                "files_verified": len(seen),
+                "input_reference_verified": None,
+                "failures": reference_failures,
+            }
+
+        if evidence_dir is not None:
+            reference_failures = _reference_binding_failures(
+                reference, evidence_dir
+            )
+            if reference_failures:
+                return {
+                    "valid": False,
+                    "files_verified": len(seen),
+                    "input_reference_verified": False,
+                    "failures": reference_failures,
+                }
+            reference_verified = True
+
         return {
             "valid": True,
             "files_verified": len(seen),
+            "input_reference_verified": reference_verified,
             "failures": [],
         }
 
@@ -820,5 +929,6 @@ def verify_results_report(output_dir):
         return {
             "valid": False,
             "files_verified": 0,
+            "input_reference_verified": None,
             "failures": [str(exc)],
         }
