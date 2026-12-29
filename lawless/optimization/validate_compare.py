@@ -5,6 +5,8 @@ import json
 import math
 from pathlib import Path
 
+from lawless.optimization.canonical import canonical_sha256
+
 
 METHODS = ("GA", "OpenAI-ES", "CMA-ES")
 
@@ -79,13 +81,8 @@ def _check_csv_agreement(json_rows, csv_rows, label, failures):
                       f"{label}: cannot parse {key} at row {index}")
 
 def _manifest_identity(manifest):
-    payload = json.dumps(
-        manifest, sort_keys=True, separators=(",", ":"),
-        ensure_ascii=False, allow_nan=False,
-    ).encode("utf-8")
-    return hashlib.sha256(payload).hexdigest()
-
-
+    """Delegate to the one canonical manifest hash used across the chain."""
+    return canonical_sha256(manifest)
 def validate_comparison(output_dir, report_path=None):
     root = Path(output_dir)
     failures = []
