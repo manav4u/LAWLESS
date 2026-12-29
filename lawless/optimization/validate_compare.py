@@ -1,5 +1,6 @@
 import ast
 import csv
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -77,6 +78,14 @@ def _check_csv_agreement(json_rows, csv_rows, label, failures):
                 _fail(failures, "CSV_PARSE",
                       f"{label}: cannot parse {key} at row {index}")
 
+def _manifest_identity(manifest):
+    payload = json.dumps(
+        manifest, sort_keys=True, separators=(",", ":"),
+        ensure_ascii=False, allow_nan=False,
+    ).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
 def validate_comparison(output_dir, report_path=None):
     root = Path(output_dir)
     failures = []
@@ -106,6 +115,8 @@ def validate_comparison(output_dir, report_path=None):
         return report
 
 
+    manifest_identity = _manifest_identity(manifest)
+
     required_manifest = (
         "methods", "seeds", "generations", "population",
         "candidate_budget", "episode_budget", "sigma", "seed",
@@ -120,7 +131,11 @@ def validate_comparison(output_dir, report_path=None):
     else:
         manifest_ok = True
     if not manifest_ok:
-        report = {"passed": False, "failures": failures}
+        report = {
+            "passed": False,
+            "failures": failures,
+            "manifest_identity": manifest_identity,
+        }
         report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
         return report
 
@@ -135,7 +150,11 @@ def validate_comparison(output_dir, report_path=None):
     if not valid:
         _fail(failures, "MANIFEST_INVALID",
               "Invalid seeds, generations, or population")
-        report = {"passed": False, "failures": failures}
+        report = {
+            "passed": False,
+            "failures": failures,
+            "manifest_identity": manifest_identity,
+        }
         report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
         return report
 
@@ -252,6 +271,7 @@ def validate_comparison(output_dir, report_path=None):
     _check_csv_agreement(metrics, metrics_csv, "metrics", failures)
     report = {
         "passed": not failures,
+        "manifest_identity": manifest_identity,
         "methods_checked": list(METHODS),
         "generations_expected": generations,
         "candidate_budget_expected": candidate_budget,
