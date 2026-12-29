@@ -10,6 +10,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
+from lawless.optimization.canonical import canonical_sha256
+
 
 SCHEMA_VERSION = 1
 TERMINAL_STATUSES = {"completed", "failed", "interrupted", "timed_out"}
@@ -25,12 +27,8 @@ def _sha256(path: Path) -> str:
 
 
 def _canonical_hash(value: Any) -> str:
-    data = json.dumps(
-        value, sort_keys=True, separators=(",", ":"),
-        ensure_ascii=False, allow_nan=False,
-    ).encode("utf-8")
-    return hashlib.sha256(data).hexdigest()
-
+    """Delegate to the one canonical manifest hash used across the chain."""
+    return canonical_sha256(value)
 def _safe_path(root: Path, relative: str) -> Path:
     candidate = Path(relative)
     if candidate.is_absolute() or ".." in candidate.parts:
