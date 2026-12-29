@@ -188,6 +188,7 @@ def verify_acceptance_decision(
         anchor = _read_json(Path(verification_report_path))
         _require(anchor.get("schema_version") == SCHEMA_VERSION,
                  "Verification anchor schema mismatch")
+        # Binding invariant: docs/verification_binding_invariant.md - a report must name the subject it verifies.
         _require(anchor.get("decision_record_sha256") == _sha256(record_path),
                  "Decision record integrity mismatch")
 
