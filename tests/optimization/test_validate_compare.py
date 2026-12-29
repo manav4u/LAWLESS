@@ -146,3 +146,36 @@ def test_json_csv_disagreement_fails(tmp_path):
     report = validate_comparison(tmp_path)
     assert not report["passed"]
     assert any(f["code"] == "CSV_VALUE" for f in report["failures"])
+
+
+def test_report_binds_the_manifest_it_validated(tmp_path):
+    import hashlib
+
+    from lawless.optimization.validate_compare import _manifest_identity
+
+    make_evidence(tmp_path)
+    report = validate_comparison(tmp_path, tmp_path / "report.json")
+
+    manifest = json.loads(
+        (tmp_path / "manifest.json").read_text(encoding="utf-8")
+    )
+    canonical = json.dumps(
+        manifest, sort_keys=True, separators=(",", ":"),
+        ensure_ascii=False, allow_nan=False,
+    ).encode("utf-8")
+
+    assert report["passed"] is True
+    assert report["manifest_identity"] == hashlib.sha256(
+        canonical
+    ).hexdigest()
+    assert report["manifest_identity"] == _manifest_identity(manifest)
+
+
+def test_unreadable_manifest_leaves_the_identity_out(tmp_path):
+    make_evidence(tmp_path)
+    (tmp_path / "manifest.json").write_text("{not json", encoding="utf-8")
+
+    report = validate_comparison(tmp_path, tmp_path / "report.json")
+
+    assert report["passed"] is False
+    assert "manifest_identity" not in report
