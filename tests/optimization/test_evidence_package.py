@@ -483,3 +483,94 @@ def test_creation_preserves_original_evidence(tmp_path, evidence):
         key: Path(path).read_bytes()
         for key, path in artifacts.items()
     }
+
+
+def _audit_documents(root, manifest):
+    from lawless.optimization import evidence_package as ep
+    from lawless.optimization.validate_compare import _manifest_identity
+
+    identity = _manifest_identity(manifest)
+    write_json(root / "manifest.json", manifest)
+    write_json(root / "c2.json", {
+        "valid": True,
+        "manifest_identity": identity,
+    })
+    write_json(root / "c3.json", {
+        "schema_version": 1,
+        "experiment": {"manifest_sha256": identity},
+        "git": {"commit": "abc123", "branch": "main"},
+        "verified": True,
+    })
+    write_json(root / "authorization.json", {
+        "schema_version": 1,
+        "authorized": True,
+        "experiment_manifest_sha256": identity,
+        "checkout_commit": "abc123",
+        "max_candidate_evaluations": 30,
+    })
+    write_json(root / "gate_decision.json", {
+        "authorized": True,
+        "checkout_commit": "abc123",
+        "experiment_manifest_sha256": identity,
+        "authorized_candidate_evaluations": 30,
+    })
+    write_json(root / "receipt.json", {
+        "schema_version": 1,
+        "experiment_manifest_sha256": identity,
+        "authorization_sha256": sha(
+            (root / "authorization.json").read_bytes()
+        ),
+        "checkout": {"commit": "abc123", "branch": "main"},
+        "authorized_candidate_evaluations": 30,
+        "consumed_candidate_evaluations": 5,
+        "terminal_status": "failed",
+    })
+    write_json(root / "verification.json", {
+        "valid": True,
+        "terminal_status": "failed",
+    })
+    write_json(root / "summary.json", {})
+    write_json(root / "metrics.json", {})
+    (root / "summary.csv").write_text("a,b\n")
+    (root / "metrics.csv").write_text("a,b\n")
+
+    paths = {
+        "c1_manifest": "manifest.json",
+        "c1_summary": "summary.json",
+        "c1_metrics": "metrics.json",
+        "c1_summary_csv": "summary.csv",
+        "c1_metrics_csv": "metrics.csv",
+        "c2_report": "c2.json",
+        "c3_provenance": "c3.json",
+        "c4_authorization": "authorization.json",
+        "c4_gate_decision": "gate_decision.json",
+        "c5_receipt": "receipt.json",
+        "c5_verification_report": "verification.json",
+    }
+    entries = {
+        key: {"path": name, "sha256": ep._file_sha(root / name)}
+        for key, name in paths.items()
+    }
+    return ep._audit(root, entries)
+
+
+def test_non_ascii_manifest_identity_agrees_with_the_producer(tmp_path):
+    root = tmp_path / "evidence"
+    root.mkdir()
+
+    errors, _ = _audit_documents(
+        root, {"schema_version": 1, "experiment": "caf\u00e9"}
+    )
+
+    assert errors == []
+
+
+def test_ascii_manifest_identity_is_unchanged(tmp_path):
+    root = tmp_path / "evidence"
+    root.mkdir()
+    manifest = {"schema_version": 1, "experiment": "cafe"}
+
+    errors, _ = _audit_documents(root, manifest)
+
+    assert errors == []
+    assert ep_identity(manifest) == sha(_json_bytes(manifest))
