@@ -279,7 +279,7 @@ def verify_stage(stage_dir, stage):
                 f"{stage}: incomplete method: {summary.get('method')}"
             )
 
-    report = verify_results_report(root / "report")
+    report = verify_results_report(root / "report", root / "evidence")
     if report["valid"] is not True:
         raise RuntimeError(
             f"{stage}: report verification failed: {report['failures']}"
