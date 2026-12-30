@@ -191,6 +191,10 @@ def _audit(root, entries):
     c5v = docs["c5_verification_report"]
     if c5v.get("valid") is not True:
         errors.append("C5 verification report is not valid")
+    if "receipt_sha256" not in c5v:
+        errors.append("C5 verification report receipt identity is missing")
+    elif c5v["receipt_sha256"] != entries["c5_receipt"]["sha256"]:
+        errors.append("C5 verification report receipt identity mismatch")
     if c5v.get("terminal_status", status) != status:
         errors.append("C5 verification terminal status mismatch")
 
