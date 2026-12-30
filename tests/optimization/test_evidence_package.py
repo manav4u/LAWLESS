@@ -96,6 +96,14 @@ def evidence(tmp_path):
         )
         if not isinstance(value, dict):
             path.write_text(value, encoding="utf-8")
+
+    report_path = artifacts["c5_verification_report"]
+    report_doc = json.loads(Path(report_path).read_text())
+    report_doc["receipt_sha256"] = sha(
+        Path(artifacts["c5_receipt"]).read_bytes()
+    )
+    write_json(report_path, report_doc)
+
     return root, artifacts
 
 
@@ -375,6 +383,9 @@ def test_receipt_from_the_real_producer_packages(tmp_path):
     )
     write_json(root / "c5_verification_report.json", {
         "valid": True,
+        "receipt_sha256": sha(
+            (root / "execution_receipt.json").read_bytes()
+        ),
         "terminal_status": "failed",
     })
 
@@ -420,6 +431,38 @@ def test_c2_manifest_identity_missing_rejected(tmp_path, evidence):
         create_evidence_package(root, artifacts, tmp_path / "out")
 
     assert "C2 manifest identity is missing" in str(excinfo.value)
+
+
+def test_c5_report_from_another_receipt_rejected(tmp_path, evidence):
+    root, artifacts = evidence
+    doc = json.loads(
+        Path(artifacts["c5_verification_report"]).read_text()
+    )
+    doc["receipt_sha256"] = "0" * 64
+    write_json(artifacts["c5_verification_report"], doc)
+
+    with pytest.raises(ValueError) as excinfo:
+        create_evidence_package(root, artifacts, tmp_path / "out")
+
+    assert "C5 verification report receipt identity mismatch" in str(
+        excinfo.value
+    )
+
+
+def test_c5_report_without_receipt_identity_rejected(tmp_path, evidence):
+    root, artifacts = evidence
+    doc = json.loads(
+        Path(artifacts["c5_verification_report"]).read_text()
+    )
+    doc.pop("receipt_sha256")
+    write_json(artifacts["c5_verification_report"], doc)
+
+    with pytest.raises(ValueError) as excinfo:
+        create_evidence_package(root, artifacts, tmp_path / "out")
+
+    assert "C5 verification report receipt identity is missing" in str(
+        excinfo.value
+    )
 
 
 def test_failed_stage_reports_rejected(tmp_path, evidence):
@@ -527,6 +570,7 @@ def _audit_documents(root, manifest):
     })
     write_json(root / "verification.json", {
         "valid": True,
+        "receipt_sha256": sha((root / "receipt.json").read_bytes()),
         "terminal_status": "failed",
     })
     write_json(root / "summary.json", {})
