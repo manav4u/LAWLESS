@@ -297,10 +297,17 @@ def verify_execution_receipt(
         _failure(failures, "authorization_unreadable", str(exc))
 
 
-    return _verify_remaining(
+    report = _verify_remaining(
         record, failures, root, evidence, c2_report_path,
         provenance_path, source_files,
     )
+
+    try:
+        report["receipt_sha256"] = _sha256(Path(receipt_path).resolve())
+    except OSError:
+        report["receipt_sha256"] = None
+
+    return report
 
 def _verify_remaining(
     record: dict[str, Any],
