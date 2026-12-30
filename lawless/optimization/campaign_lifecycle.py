@@ -5,6 +5,7 @@ import base64
 import fcntl
 import hashlib
 import json
+import math
 import os
 import time
 from dataclasses import asdict, replace
@@ -438,6 +439,114 @@ def _charge_usage(actual_units, allowance_units, measurement_source):
     )
 
 
+SESSION_RECORD_DIR = "session-starts"
+
+
+def _session_record_path(campaign_dir, reservation_id: str):
+    return (
+        Path(campaign_dir)
+        / SESSION_RECORD_DIR
+        / f"{reservation_id}.json"
+    )
+
+
+def _read_session_record(campaign_dir, reservation_id: str):
+    """Return the open-session record for this reservation, if any."""
+    path = _session_record_path(campaign_dir, reservation_id)
+
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as exc:
+        raise CampaignIntegrityError(
+            "Campaign session record is unreadable"
+        ) from exc
+
+    if (
+        not isinstance(record, dict)
+        or set(record)
+        != {"reservation_id", "run_id", "carried_units", "started_epoch"}
+        or record["reservation_id"] != reservation_id
+        or not isinstance(record["run_id"], str)
+        or not record["run_id"]
+        or isinstance(record["carried_units"], bool)
+        or not isinstance(record["carried_units"], int)
+        or record["carried_units"] < 0
+        or isinstance(record["started_epoch"], bool)
+        or not isinstance(record["started_epoch"], (int, float))
+        or not math.isfinite(float(record["started_epoch"]))
+    ):
+        raise CampaignIntegrityError(
+            "Campaign session record is malformed"
+        )
+
+    return record
+
+
+def _write_session_record(
+    campaign_dir,
+    reservation_id: str,
+    run_id: str,
+    carried_units: int,
+    started_epoch: float,
+) -> None:
+    path = _session_record_path(campaign_dir, reservation_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "reservation_id": reservation_id,
+        "run_id": run_id,
+        "carried_units": carried_units,
+        "started_epoch": started_epoch,
+    }
+    temporary = path.with_suffix(".json.tmp")
+    temporary.write_text(
+        json.dumps(payload, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    os.replace(temporary, path)
+
+
+def _clear_session_record(campaign_dir, reservation_id: str) -> None:
+    try:
+        _session_record_path(campaign_dir, reservation_id).unlink()
+    except FileNotFoundError:
+        pass
+
+
+def _carried_units(
+    campaign_dir,
+    reservation_id: str,
+    run_id: str,
+    now_epoch: float,
+) -> int:
+    """Compute the units an abandoned session consumed and never recorded.
+
+    The monotonic clock a live session measures with does not survive the
+    process, so the wall-clock start of each session is written next to the
+    campaign ledger when the session opens. A session that dies without
+    finish() leaves that record behind; the next session carries its elapsed
+    time forward and charges it with its own usage.
+    """
+    record = _read_session_record(campaign_dir, reservation_id)
+
+    if record is None:
+        return 0
+
+    if record["run_id"] != run_id:
+        raise CampaignIntegrityError(
+            "Campaign session record belongs to another run"
+        )
+
+    carried = record["carried_units"]
+    elapsed = float(now_epoch) - float(record["started_epoch"])
+
+    if elapsed > 0:
+        carried += elapsed_to_units(elapsed)
+
+    return carried
+
+
 def derive_campaign_identity(
     *,
     manifest_sha256: str,
@@ -633,6 +742,8 @@ class CampaignRunSession:
         run_identity: dict,
         run_lock: _ProcessLock,
         started_monotonic_ns: int,
+        carried_units: int = 0,
+        campaign_dir: Path | None = None,
         pending_recovery: dict | None = None,
         accounting_factory: dict | None = None,
     ):
@@ -641,6 +752,8 @@ class CampaignRunSession:
         self.run_identity = run_identity
         self._run_lock = run_lock
         self._started_monotonic_ns = started_monotonic_ns
+        self._carried_units = carried_units
+        self._campaign_dir = campaign_dir
         self._closed = False
         self._prepared_finalization = None
         self._finalization_usage = None
@@ -701,6 +814,8 @@ class CampaignRunSession:
                 )
             return existing
 
+        measured_here = actual_units is None
+
         if actual_units is None:
             actual_units = self.elapsed_units()
             measurement_source = MEASUREMENT_SOURCE
@@ -713,17 +828,37 @@ class CampaignRunSession:
                 raise ValueError("actual_units must be a nonnegative integer")
             measurement_source = "explicit-unit-input"
 
+        if self._carried_units:
+            if measured_here:
+                actual_units += self._carried_units
+                measurement_source += (
+                    ":carried_units=" + str(self._carried_units)
+                )
+            else:
+                measurement_source += (
+                    ":carried_units_uncharged="
+                    + str(self._carried_units)
+                )
+
         actual_units, measurement_source = _charge_usage(
             actual_units,
             self.reservation.allowance_units,
             measurement_source,
         )
-        return self.accounting.record_usage(
+        usage = self.accounting.record_usage(
             reservation_id=self.reservation.reservation_id,
             actual_units=actual_units,
             terminal_status=terminal_status,
             measurement_source=measurement_source,
         )
+
+        if self._campaign_dir is not None:
+            _clear_session_record(
+                self._campaign_dir,
+                self.reservation.reservation_id,
+            )
+
+        return usage
 
     def _validate_finalization_identity(self, descriptor: dict) -> None:
         if (
@@ -1723,6 +1858,7 @@ def prepare_campaign_run(
     try:
         accounting = None
         reservation = None
+        carried_units = 0
         pending_recovery = None
         accounting_factory = None
 
@@ -1830,6 +1966,26 @@ def prepare_campaign_run(
                         )
 
                 accounting.validate()
+
+                has_usage = any(
+                    item.reservation_id == reservation.reservation_id
+                    for item in accounting.ledger.usages
+                )
+
+                if not has_usage:
+                    carried_units = _carried_units(
+                        campaign_dir,
+                        reservation.reservation_id,
+                        run_identity["run_id"],
+                        time.time(),
+                    )
+                    _write_session_record(
+                        campaign_dir,
+                        reservation.reservation_id,
+                        run_identity["run_id"],
+                        carried_units,
+                        time.time(),
+                    )
 
             else:
                 # Validate the operation's identity before exposing a
@@ -2104,6 +2260,8 @@ def prepare_campaign_run(
             run_identity=run_identity,
             run_lock=run_lock,
             started_monotonic_ns=time.monotonic_ns(),
+            carried_units=carried_units,
+            campaign_dir=campaign_dir,
             pending_recovery=pending_recovery,
             accounting_factory=accounting_factory,
         )
