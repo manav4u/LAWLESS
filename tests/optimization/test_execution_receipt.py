@@ -82,6 +82,17 @@ def setup_receipt(tmp_path, monkeypatch):
 
     return root, evidence, create, verify
 
+def test_verification_report_names_the_receipt_it_checked(setup_receipt):
+    _, evidence, create, verify = setup_receipt
+    create()
+
+    report = verify()
+
+    assert report["receipt_sha256"] == receipt._sha256(
+        evidence / "receipt.json"
+    )
+
+
 def test_valid_completed_receipt_passes(setup_receipt):
     _, _, create, verify = setup_receipt
     record = create()
