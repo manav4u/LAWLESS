@@ -689,3 +689,71 @@ def test_orphan_finalization_marker_is_discarded_and_run_can_finish(
         assert not reopened.accounting.anchor.pending_path.exists()
     finally:
         reopened.close()
+
+
+def test_reopened_session_charges_the_abandoned_session(tmp_path, monkeypatch):
+    monkeypatch.setattr(lifecycle, "inspect_authorization", authorized)
+    clock = {"now": 1_000_000.0}
+    monkeypatch.setattr(lifecycle.time, "time", lambda: clock["now"])
+
+    session = prepare(tmp_path, monkeypatch, run_name="run-a")
+    clock["now"] += 5.0
+    session.close()
+
+    reopened = prepare(tmp_path, monkeypatch, run_name="run-a")
+    usage = reopened.finish("completed")
+    reopened.close()
+
+    assert usage.actual_units == reopened.reservation.allowance_units
+    assert "overrun" in usage.measurement_source
+    assert "carried_units=5000000" in usage.measurement_source
+
+
+def test_carried_units_accumulate_across_repeated_crashes(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(lifecycle, "inspect_authorization", authorized)
+    clock = {"now": 2_000_000.0}
+    monkeypatch.setattr(lifecycle.time, "time", lambda: clock["now"])
+
+    first = prepare(
+        tmp_path,
+        monkeypatch,
+        run_name="run-a",
+        reservation_allowance_units=10_000_000,
+    )
+    clock["now"] += 1.0
+    first.close()
+
+    second = prepare(
+        tmp_path,
+        monkeypatch,
+        run_name="run-a",
+        reservation_allowance_units=10_000_000,
+    )
+    clock["now"] += 2.0
+    second.close()
+
+    third = prepare(
+        tmp_path,
+        monkeypatch,
+        run_name="run-a",
+        reservation_allowance_units=10_000_000,
+    )
+    usage = third.finish("completed")
+    third.close()
+
+    assert 3_000_000 <= usage.actual_units < 3_100_000
+    assert "carried_units=3000000" in usage.measurement_source
+    assert "overrun" not in usage.measurement_source
+
+
+def test_clean_session_leaves_no_session_record(tmp_path, monkeypatch):
+    session = prepare(tmp_path, monkeypatch, run_name="run-a")
+    usage = session.finish("completed")
+    session.close()
+
+    assert "carried_units" not in usage.measurement_source
+    assert list(
+        (tmp_path / "persistent-campaigns").rglob("session-starts/*.json")
+    ) == []
